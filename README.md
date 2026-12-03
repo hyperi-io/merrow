@@ -6,6 +6,10 @@ You describe a diagram as a small YAML file, or write the Mermaid yourself. merr
 
 The point is one look from many sources. Your diagrams arrive as Visio pages, PowerPoint slides, draw.io files, Structurizr models and publisher icon sets, each styled differently. merrow reads them into one graph and draws them all the same way. Where a source has style rules worth keeping, merrow keeps them: AWS diagrams keep AWS's group styles and icon sizes. [tests/test_one_look.py](tests/test_one_look.py) and [tests/test_aws_profile.py](tests/test_aws_profile.py) check both.
 
+![merrow describing, drawing and linting a diagram, then the diagram it drew](https://hyperi.io/wp-content/uploads/capture/merrow.c1059e22.gif)
+
+More at <https://hyperi.io/open-source/merrow/>.
+
 ## What it does
 
 - Draws a graph of nodes, groups and arrows as Mermaid, in a profile's look. No hand-typed colours or `style` lines.
