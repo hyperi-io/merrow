@@ -19,9 +19,9 @@ jobs:
         include:
           - os: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['linux-x64'].small }}
             required: true
-          - os: macos-latest
+          - os: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['macos-arm64'].small }}
             required: true
-          - os: windows-latest
+          - os: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].small }}
             required: false
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ !matrix.required }}
