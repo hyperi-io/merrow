@@ -185,6 +185,18 @@ def test_a_forced_font_replaces_every_font_family(
             "profile house waives figure-numbers, a finding on the page",
         ),
         (
+            "profiles:\n  house:\n    lint: {warn: [row-line, row-lien]}\n",
+            None,
+            profile.ProfileError,
+            "profile house warns on row-lien, which is no lint finding",
+        ),
+        (
+            "profiles:\n  house:\n    lint: {warn: [h1-anchor]}\n",
+            None,
+            profile.ProfileError,
+            "profile house warns on h1-anchor, a finding on the page",
+        ),
+        (
             "profiles:\n  house:\n    limits: {column: 700}\n",
             None,
             profile.ProfileError,
@@ -222,6 +234,8 @@ def test_a_forced_font_replaces_every_font_family(
         "waiver_by_text",
         "waiver_of_no_finding",
         "waiver_of_a_page_finding",
+        "warning_of_no_finding",
+        "warning_of_a_page_finding",
         "page_limit_in_a_profile",
         "missing_token_file",
         "a_key_left_out",

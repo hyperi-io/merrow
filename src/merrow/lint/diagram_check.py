@@ -12,8 +12,8 @@ two passes. The source pass reads the text: type, direction, class lines, the
 accessibility lines, the caption and the banned syntax. The render pass lays the
 diagram out with Mermaid in a browser page and measures what a reader sees:
 its size, and for a flowchart the node and arrow counts, crossed lines, lines
-through boxes, overlapping labels, skip arrows, orphan boxes and labels that wrap
-past 2 lines. A state diagram gets the same line checks, less the back-arrow
+through boxes, overlapping labels, skip arrows, orphan boxes, labels that wrap
+past 2 lines and the alignment rules A1 to A6. A state diagram gets the same line checks, less the back-arrow
 limit, and a sequence diagram's autonumber badges are checked against its labels.
 
     python -m merrow.lint.diagram_check FILE... [--no-render] [--png DIR] [--json]
@@ -33,8 +33,8 @@ import argparse
 import json
 import re
 import sys
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +43,7 @@ from merrow import config, destination
 from merrow.browser import launch, offline
 from merrow.destination import Destination
 from merrow.lint import icons
-from merrow.lint.findings import finding, unwaived
+from merrow.lint.findings import finding, finding_id, unwaived
 from merrow.objects import by_class_name, library
 from merrow.profile import Profile, ProfileError, load
 from merrow.render import is_markdown
@@ -157,11 +157,15 @@ class Block:
 
 @dataclass(frozen=True, slots=True)
 class Verdict:
-    """What the checker found on one diagram. ``measured`` is None when it was not rendered."""
+    """What the checker found on one diagram. ``measured`` is None when it was not rendered.
+
+    ``warnings`` are findings the profile prints without failing the diagram.
+    """
 
     name: str
     problems: list[str]
     measured: dict | None
+    warnings: list[str] = field(default_factory=list)
 
     def line(self) -> str:
         """Return the verdict line: ``ok`` or ``FAIL``, the name, and the rendered size and counts."""
@@ -704,6 +708,281 @@ def layout_problems(
     return problems
 
 
+@dataclass(frozen=True, slots=True)
+class Alignment:
+    """How far a rendered flowchart may stray from the standard's alignment rules, from ``lint.alignment``.
+
+    Attributes:
+        line_px: Centres on one line, a rank's or a row's, differ by no more than this.
+        size_share: Boxes in one rank differ in width and in height by no more than this share of the larger.
+        fan_share: A fan's hub sits within this share of its own height (width, top-down) of its boxes' middle.
+        port_px: Arrows on one side of a box attach this close to evenly spaced points round its middle.
+    """
+
+    line_px: float
+    size_share: float
+    fan_share: float
+    port_px: float
+
+
+@dataclass(frozen=True, slots=True)
+class Rank:
+    """Boxes one step along the flow.
+
+    Attributes:
+        along: The axis the flow runs on: 0 for x, 1 for y.
+        boxes: The boxes' indices, in order across the flow.
+    """
+
+    along: int
+    boxes: list[int]
+
+
+def _centre(box: Sequence[float]) -> tuple[float, float]:
+    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+
+
+def _side(box: Sequence[float], point: Sequence[float]) -> int:
+    """Return the side of ``box`` nearest ``point``: 0 left, 1 top, 2 right, 3 bottom."""
+    return min(range(4), key=lambda side: abs(point[side % 2] - box[side]))
+
+
+def _ranks(
+    boxes: Sequence[Mapping[str, Any]],
+    links: Sequence[Mapping[str, Any]],
+    direction: str,
+) -> list[list[Rank]]:
+    """Return each subgraph's ranks in flow order.
+
+    A subgraph flows along the axis most of its own arrows run on, else the
+    diagram's direction. A box joins a rank when its centre lies inside the
+    rank's span along the flow.
+    """
+    found: list[list[Rank]] = []
+    for group in sorted({box["group"] for box in boxes}):
+        centres = {
+            i: _centre(box["box"])
+            for i, box in enumerate(boxes)
+            if box["group"] == group
+        }
+        inner = [
+            link for link in links if link["from"] in centres and link["to"] in centres
+        ]
+        steps = [
+            (
+                centres[link["to"]][0] - centres[link["from"]][0],
+                centres[link["to"]][1] - centres[link["from"]][1],
+            )
+            for link in inner
+        ]
+        across = sum(abs(dx) >= abs(dy) for dx, dy in steps)
+        along = (
+            int(2 * across < len(steps))
+            if steps
+            else int(direction not in ("LR", "RL"))
+        )
+        ranks: list[list[int]] = []
+        low, high = 0.0, -1.0
+        for i in sorted(centres, key=lambda i: centres[i][along]):
+            box = boxes[i]["box"]
+            if not low <= centres[i][along] <= high:
+                ranks.append([])
+                low, high = box[along], box[along + 2]
+            ranks[-1].append(i)
+            low, high = min(low, box[along]), max(high, box[along + 2])
+        found.append(
+            [
+                Rank(along, sorted(rank, key=lambda i: centres[i][1 - along]))
+                for rank in ranks
+            ]
+        )
+    return found
+
+
+def _rank_problems(
+    boxes: Sequence[Mapping[str, Any]], ranks: Sequence[Rank], limits: Alignment
+) -> list[str]:
+    """Return A1, A2 and A5 for one subgraph's ranks."""
+    problems: list[str] = []
+    name = [f"`{box['name']}`" for box in boxes]
+    centre = [_centre(box["box"]) for box in boxes]
+    size = [
+        (box["box"][2] - box["box"][0], box["box"][3] - box["box"][1]) for box in boxes
+    ]
+    for rank, after in zip(ranks, [*ranks[1:], None], strict=True):
+        along, members = rank.along, rank.boxes
+        spread = max(centre[i][along] for i in members) - min(
+            centre[i][along] for i in members
+        )
+        if spread > limits.line_px:
+            problems.append(
+                finding(
+                    "rank-line",
+                    f"A1 a rank off its line: {', '.join(name[i] for i in members)} centres "
+                    f"{spread:.0f} px apart along the flow, limit {limits.line_px:g}",
+                )
+            )
+        # An icon node's box holds its label, whose length sets the size.
+        shaped = [i for i in members if not boxes[i]["icon"]]
+        for axis, word in ((0, "width"), (1, "height")):
+            sizes = [size[i][axis] for i in shaped]
+            if len(sizes) > 1 and max(sizes) - min(sizes) > limits.size_share * max(
+                sizes
+            ):
+                problems.append(
+                    finding(
+                        "same-size",
+                        f"A2 one rank, {word}s differ: "
+                        + ", ".join(f"{name[i]} {size[i][axis]:.0f}" for i in shaped)
+                        + f" px, limit {limits.size_share:.0%}",
+                    )
+                )
+        if after is None or len(after.boxes) != len(members):
+            continue
+        for i, j in zip(members, after.boxes, strict=True):
+            gap = abs(centre[i][1 - along] - centre[j][1 - along])
+            if gap > limits.line_px:
+                problems.append(
+                    finding(
+                        "row-line",
+                        f"A5 two ranks of {len(members)} out of line: {name[i]} and {name[j]} "
+                        f"centres {gap:.0f} px apart, limit {limits.line_px:g}",
+                    )
+                )
+    return problems
+
+
+def _end_problems(
+    boxes: Sequence[Mapping[str, Any]],
+    links: Sequence[Mapping[str, Any]],
+    limits: Alignment,
+) -> list[str]:
+    """Return A3 and A4: each box side two or more arrows attach to."""
+    problems: list[str] = []
+    name = [f"`{box['name']}`" for box in boxes]
+    centre = [_centre(box["box"]) for box in boxes]
+    size = [
+        (box["box"][2] - box["box"][0], box["box"][3] - box["box"][1]) for box in boxes
+    ]
+    # Each arrow end by the box and side it attaches to, with the box and side at the other end.
+    sides: dict[tuple[int, int], list[tuple[float, int, int]]] = {}
+    for link in links:
+        ends = ((link["from"], link["to"], 0), (link["to"], link["from"], 1))
+        for this, other, at in ends if link["from"] != link["to"] else ():
+            side = _side(boxes[this]["box"], link["ends"][at])
+            facing = _side(boxes[other]["box"], link["ends"][1 - at])
+            sides.setdefault((this, side), []).append(
+                (link["ends"][at][(side + 1) % 2], other, facing)
+            )
+    for (this, side), ends in sides.items():
+        if len(ends) < 2:
+            continue
+        cross = (side + 1) % 2
+        middle = centre[this][cross]
+        others = [other for _, other, _ in ends]
+        # A pure fan: each box at the other end has no other arrow on the side facing this one.
+        pure = len(set(others)) == len(others) and all(
+            len(sides[(other, facing)]) == 1 for _, other, facing in ends
+        )
+        off = abs(sum(centre[other][cross] for other in others) / len(others) - middle)
+        if pure and off > limits.fan_share * size[this][cross]:
+            problems.append(
+                finding(
+                    "centred-fan",
+                    f"A3 a fan off centre: {name[this]} sits {off:.0f} px from the middle of "
+                    f"{', '.join(name[other] for other in others)}, limit "
+                    f"{limits.fan_share:g} of its {('width', 'height')[cross]}",
+                )
+            )
+        # An icon node's arrows end on the icon inside its box, so the box has no ports to measure.
+        if boxes[this]["icon"]:
+            continue
+        # Merged arrows share one point, so ends within a pixel are one port.
+        ports: list[float] = []
+        for point in sorted(point for point, _, _ in ends):
+            if not ports or point - ports[-1] > 1:
+                ports.append(point)
+        gaps = [
+            later - earlier for earlier, later in zip(ports, ports[1:], strict=False)
+        ]
+        skew = max(
+            abs(sum(ports) / len(ports) - middle),
+            max(gaps, default=0) - min(gaps, default=0),
+        )
+        if skew > limits.port_px:
+            problems.append(
+                finding(
+                    "even-ports",
+                    f"A4 uneven arrows on the {('left', 'top', 'right', 'bottom')[side]} of "
+                    f"{name[this]}: {skew:.0f} px off even spacing round its middle, "
+                    f"limit {limits.port_px:g}",
+                )
+            )
+    return problems
+
+
+def implied_arrows(result: Mapping[str, Any]) -> list[str]:
+    """Return each arrow a reader sees but the diagram doesn't have, as ``source -> target``.
+
+    Arrows drawn on one line, as ``joins`` pairs them, make one track, and a
+    track reads as an arrow from each of its sources to each of its targets.
+    """
+    arrows = [tuple(pair) for pair in result.get("arrows", [])]
+    track = list(range(len(arrows)))
+
+    def root(i: int) -> int:
+        while track[i] != i:
+            i = track[i]
+        return i
+
+    for i, j in result.get("joins", []):
+        track[root(j)] = root(i)
+    tracks: dict[int, list[tuple[str, ...]]] = {}
+    for i, arrow in enumerate(arrows):
+        tracks.setdefault(root(i), []).append(arrow)
+    implied: list[str] = []
+    for drawn in tracks.values():
+        sources = dict.fromkeys(source for source, _ in drawn)
+        targets = dict.fromkeys(target for _, target in drawn)
+        implied += [
+            f"{source} -> {target}"
+            for source in sources
+            for target in targets
+            if source != target and (source, target) not in drawn
+        ]
+    return implied
+
+
+def alignment(settings: Any) -> Alignment:
+    """Return the alignment limits ``lint.alignment`` sets."""
+    limits = settings.get("lint")["alignment"]
+    return Alignment(
+        **{item.name: float(limits[item.name]) for item in fields(Alignment)}
+    )
+
+
+def alignment_problems(
+    result: Mapping[str, Any], direction: str, limits: Alignment
+) -> list[str]:
+    """Return the rendered flowchart's breaks of the standard's alignment rules A1 to A6.
+
+    ``result`` carries the page's ``boxes``, ``links``, ``arrows`` and ``joins``. ``direction`` is the
+    diagram's, which a subgraph flows along when it has no arrows of its own.
+    """
+    boxes, links = result.get("boxes", []), result.get("links", [])
+    problems: list[str] = []
+    for ranks in _ranks(boxes, links, direction):
+        problems += _rank_problems(boxes, ranks, limits)
+    problems += _end_problems(boxes, links, limits)
+    return problems + [
+        finding(
+            "implied-arrow",
+            f"A6 arrows drawn as one line read as {arrow}, an arrow the diagram doesn't have",
+        )
+        for arrow in implied_arrows(result)
+    ]
+
+
 # Runs in the page. Geometry comes from the laid-out SVG, so transforms and curves are already applied.
 _MEASURE = r"""
 window.measure = async (src, cfg, id, dir) => {
@@ -750,7 +1029,7 @@ window.measure = async (src, cfg, id, dir) => {
     }
     return [tops.length, label.querySelectorAll('br').length + 1];
   };
-  const nodes = [...svg.querySelectorAll('g.node, g.icon-shape')].map(el => ({name: text(el), b: box(el), lines: lines(el)}));
+  const nodes = [...svg.querySelectorAll('g.node, g.icon-shape')].map(el => ({name: text(el), b: box(el), lines: lines(el), icon: el.classList.contains('icon-shape')}));
   const groups = [...svg.querySelectorAll('g.cluster')].map(el => ({name: text(el) || '(group)', b: box(el), group: true}));
   const ends = nodes.concat(groups);
   const near = p => ends.reduce((best, n) => gap(p, n.b) + (n.group ? 6 : 0) < gap(p, best.b) + (best.group ? 6 : 0) ? n : best);
@@ -767,7 +1046,7 @@ window.measure = async (src, cfg, id, dir) => {
   const name = e => e.from.name + ' -> ' + e.to.name;
   const res = {ok: true, width: Math.round(vb.width), height: Math.round(vb.height), nodes: nodes.length,
                groups: groups.length, edges: edges.length, crossings: [], through: [], overlaps: [], backward: [],
-               solid_back: [], skips: [], orphans: [], wrapped: []};
+               solid_back: [], skips: [], orphans: [], wrapped: [], boxes: [], links: [], arrows: [], joins: []};
   // Past the 2-line cap, or an identifier with no space broken mid-word, often at a hyphen.
   res.wrapped = nodes.filter(n => n.lines[0] > 2 || (n.lines[0] > n.lines[1] && !n.name.includes(' ')))
     .map(n => n.name + ' (' + n.lines[1] + ' written, ' + n.lines[0] + ' shown)');
@@ -777,6 +1056,26 @@ window.measure = async (src, cfg, id, dir) => {
   const flowchart = (svg.getAttribute('aria-roledescription') || '').startsWith('flowchart');
   const state = (svg.getAttribute('aria-roledescription') || '').startsWith('stateDiagram');
   if (flowchart) res.orphans = nodes.filter(n => !touched.has(n) && !groups.some(g => inside([(n.b.x0 + n.b.x1) / 2, (n.b.y0 + n.b.y1) / 2], g.b, 0))).map(n => n.name);
+  // Box and arrow-end geometry for the alignment checks in Python. A box's group is the smallest subgraph round its centre.
+  if (flowchart) {
+    const tenth = v => Math.round(v * 10) / 10, area = b => (b.x1 - b.x0) * (b.y1 - b.y0);
+    const home = n => groups.reduce((best, g, i) => inside([(n.b.x0 + n.b.x1) / 2, (n.b.y0 + n.b.y1) / 2], g.b, 0)
+      && (best < 0 || area(g.b) < area(groups[best].b)) ? i : best, -1);
+    res.boxes = nodes.map(n => ({name: n.name, box: [n.b.x0, n.b.y0, n.b.x1, n.b.y1].map(tenth), group: home(n), icon: n.icon}));
+    res.links = edges.filter(e => !e.from.group && !e.to.group).map(e => ({from: nodes.indexOf(e.from), to: nodes.indexOf(e.to),
+      ends: [e.p[0], e.p[e.p.length - 1]].map(p => p.map(tenth))}));
+    // Two arrows drawn on one line: 3 or more of one's points, 3 px apart, lie on the other. A crossing shares one.
+    const gapTo = (p, a, b) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = dx * dx + dy * dy;
+      const t = len ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len)) : 0;
+      return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+    };
+    const onLine = (p, q) => q.slice(1).some((b, k) => gapTo(p, q[k], b) <= 1.5);
+    res.arrows = edges.map(e => [e.from.name, e.to.name]);
+    for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) {
+      if (edges[i].p.filter(p => onLine(p, edges[j].p)).length >= 3) res.joins.push([i, j]);
+    }
+  }
   for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) {
     const A = edges[i], B = edges[j];
     // Two arrows on one node meet at its border, which is no crossing.
@@ -966,6 +1265,7 @@ def main(argv: list[str] | None = None) -> int:
     patterns = [re.compile(p) for p in settings.get("lint")["icon_refs"]]
     known = icons.known_keys(config.pack_files(settings).values())
     object_names = frozenset(by_class_name(library(settings)))
+    aligned = alignment(settings)
     report: list[Verdict] = []
     for block, result, profile in zip(blocks, measured, chosen, strict=True):
         problems = source_problems(block, CLASS_LINES, profile, object_names)
@@ -992,11 +1292,12 @@ def main(argv: list[str] | None = None) -> int:
             for key in icons.unresolved(block.source, patterns, known)
         ]
         if result:
-            found = layout_problems(
-                result, where, profile, diagram_type(block.source)[0] in _LANDSCAPE
-            )
-            problems += found
-        report.append(Verdict(block.name, unwaived(problems, profile.waive), result))
+            kind, direction = diagram_type(block.source)
+            problems += layout_problems(result, where, profile, kind in _LANDSCAPE)
+            problems += alignment_problems(result, direction, aligned)
+        kept = unwaived(problems, profile.waive)
+        warned = [problem for problem in kept if finding_id(problem) in profile.warn]
+        report.append(Verdict(block.name, unwaived(kept, profile.warn), result, warned))
     if args.json:
         print(
             json.dumps(
@@ -1016,9 +1317,13 @@ def main(argv: list[str] | None = None) -> int:
             print(entry.line())
             for problem in entry.problems:
                 print(f"        {problem}")
+            for warning in entry.warnings:
+                print(f"        warn {warning}")
         failed = sum(bool(entry.problems) for entry in report)
+        warns = sum(bool(entry.warnings) for entry in report)
         print(
-            f"{len(report)} diagram(s), {failed} failing, {len(page_level)} page finding(s) ({how})"
+            f"{len(report)} diagram(s), {failed} failing, {warns} warned, "
+            f"{len(page_level)} page finding(s) ({how})"
         )
     return 1 if page_level or any(entry.problems for entry in report) else 0
 
