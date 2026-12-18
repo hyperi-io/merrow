@@ -39,7 +39,7 @@ app = Typer(
 # The modules each extra brings, which a core install lacks.
 config_app = Typer(help="The resolved configuration.", no_args_is_help=True)
 tools_app = Typer(
-    help="The pinned Mermaid and chart bundles and the browser render runs on.",
+    help="The pinned Mermaid and chart bundles, the browser render runs on, and clip's VHS.",
     no_args_is_help=True,
 )
 source_app = Typer(
@@ -66,6 +66,11 @@ chart_app = Typer(
     no_args_is_help=True,
 )
 app.add_typer(chart_app, name="chart")
+clip_app = Typer(
+    help="Clips: a terminal or web walkthrough as an animated image or video.",
+    no_args_is_help=True,
+)
+app.add_typer(clip_app, name="clip")
 
 
 @app.callback()
@@ -132,6 +137,11 @@ def tools_ensure(
         "--install-deps",
         help="Also install the browser's system libraries (Debian and Ubuntu, asks for sudo)",
     ),
+    clip: bool = Option(
+        False,
+        "--clip",
+        help="Also fetch the pinned VHS and check ffmpeg can write the clip formats",
+    ),
 ) -> None:
     """Fetch the pinned Mermaid and chart bundles and install the browser if missing, then print them."""
     _needs("render", "tools ensure")
@@ -144,16 +154,35 @@ def tools_ensure(
         }
         for wanted in settings.get("chart")["bundles"]
     }
-    print(
-        json.dumps(
-            {
-                "mermaid": bundle.version(settings),
-                "bundle": str(bundle.path(settings)),
-                "charts": charts,
-                "browser": settings.get("browser"),
-            }
-        )
-    )
+    shown: dict[str, Any] = {
+        "mermaid": bundle.version(settings),
+        "bundle": str(bundle.path(settings)),
+        "charts": charts,
+        "browser": settings.get("browser"),
+    }
+    if clip:
+        shown["clip"] = _clip_tools(settings)
+    print(json.dumps(shown))
+
+
+def _clip_tools(settings: Any) -> dict[str, Any]:
+    """Fetch VHS and check ffmpeg, returning what `tools ensure --clip` prints.
+
+    Raises:
+        ClipError: ffmpeg is missing, or can't write a format `clip.formats` names.
+    """
+    from merrow.clip import encode, publish, vhs
+
+    binary = vhs.ensure(settings)
+    ffmpeg = encode.ffmpeg_path(settings)
+    encode.check(ffmpeg, settings, publish.formats(settings))
+    lacking = encode.missing(ffmpeg, settings, list(encode.FORMATS))
+    return {
+        "vhs": str(binary),
+        "version": settings.get("clip")["vhs"]["version"],
+        "ffmpeg": ffmpeg,
+        "formats": {name: name not in lacking for name in encode.FORMATS},
+    }
 
 
 @pack_app.command("build")
@@ -666,6 +695,45 @@ def chart_lint(
                 print(f"        skipped: {skipped}")
     if any(report["findings"] for report in reports):
         raise Exit(1)
+
+
+@clip_app.command("schema")
+def clip_schema() -> None:
+    """Print the clip file's JSON Schema."""
+    from merrow.clip import model
+
+    print(json.dumps(model.schema(), indent=1))
+
+
+@clip_app.command("render")
+def clip_render(
+    files: list[Path] = Argument(help="Clip files, YAML or JSON"),
+    out_dir: Path = Option(..., "--out", help="Directory for the clips and posters"),
+    theme: str = Option(
+        "",
+        "--theme",
+        help="A terminal clip's theme: house, solarized-dark, solarized-light, "
+        "one the config adds, or a VHS built-in. A web clip has none",
+    ),
+    formats: str = Option(
+        "", "--format", help="Comma-separated: webp, mp4, gif, apng, jxl. Default webp"
+    ),
+) -> None:
+    """Record each clip file and cut it to each format, with a poster PNG.
+
+    Prints one JSON line a file written: the clip, its kind, the theme of a
+    terminal clip, the format, the path and the size.
+    """
+    _needs("render", "clip render")
+    from merrow.clip import model, publish
+
+    settings = config.load()
+    names = publish.formats(settings, formats)
+    clips = [(path, model.read(path)) for path in files]
+    _one_name_each([(path, clip.id) for path, clip in clips])
+    for path, clip in clips:
+        for report in publish.render(clip, path, out_dir, settings, theme, names):
+            print(json.dumps(report))
 
 
 def run() -> None:

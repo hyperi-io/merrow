@@ -162,6 +162,141 @@ chart:
     # A label and a dot, or two labels, overlap past this many px.
     overlap_px: 1
 
+clip:
+  # The terminal look a clip is recorded in. `house` is merrow's own. Any name
+  # `themes` lacks goes to VHS as one of its built-in themes. A reference repo
+  # adds a company look under `themes`.
+  theme: house
+  # What `clip render` writes when --format is unset: webp, mp4, gif, apng, jxl.
+  formats: [webp]
+  # The ffmpeg that encodes. It is never bundled, so the host provides it.
+  ffmpeg: ffmpeg
+  themes:
+    house:
+      background: "#1B1B1D"
+      foreground: "#E5E7EB"
+      cursor: "#E5E7EB"
+      black: "#1B1B1D"
+      red: "#F87171"
+      green: "#4ADE80"
+      yellow: "#FBBF24"
+      blue: "#60A5FA"
+      magenta: "#C084FC"
+      cyan: "#22D3EE"
+      white: "#E5E7EB"
+      brightBlack: "#6B7280"
+      brightRed: "#FCA5A5"
+      brightGreen: "#86EFAC"
+      brightYellow: "#FCD34D"
+      brightBlue: "#93C5FD"
+      brightMagenta: "#D8B4FE"
+      brightCyan: "#67E8F9"
+      brightWhite: "#FFFFFF"
+    solarized-dark:
+      background: "#002B36"
+      foreground: "#839496"
+      cursor: "#93A1A1"
+      black: "#073642"
+      red: "#DC322F"
+      green: "#859900"
+      yellow: "#B58900"
+      blue: "#268BD2"
+      magenta: "#D33682"
+      cyan: "#2AA198"
+      white: "#EEE8D5"
+      brightBlack: "#002B36"
+      brightRed: "#CB4B16"
+      brightGreen: "#586E75"
+      brightYellow: "#657B83"
+      brightBlue: "#839496"
+      brightMagenta: "#6C71C4"
+      brightCyan: "#93A1A1"
+      brightWhite: "#FDF6E3"
+    solarized-light:
+      background: "#FDF6E3"
+      foreground: "#657B83"
+      cursor: "#586E75"
+      black: "#073642"
+      red: "#DC322F"
+      green: "#859900"
+      yellow: "#B58900"
+      blue: "#268BD2"
+      magenta: "#D33682"
+      cyan: "#2AA198"
+      white: "#EEE8D5"
+      brightBlack: "#002B36"
+      brightRed: "#CB4B16"
+      brightGreen: "#586E75"
+      brightYellow: "#657B83"
+      brightBlue: "#839496"
+      brightMagenta: "#6C71C4"
+      brightCyan: "#93A1A1"
+      brightWhite: "#FDF6E3"
+  # Remote shells a terminal clip can run in, by name: `open` starts one off
+  # screen, `prompt` is a regex for its prompt. A clip names one with
+  # `session: {on: <name>}`. Keep targets in the environment, not here.
+  sessions: {}
+  # A terminal clip's look and pacing. A clip file's `look` overrides each.
+  terminal:
+    width: 1200
+    height: 720
+    padding: 32
+    font_size: 22
+    typing_ms: 30
+    # How long a scene's title, a step and a finished scene each hold.
+    title_ms: 900
+    step_ms: 700
+    scene_ms: 1800
+    # How long a step waits for its prompt before the recording fails.
+    wait_seconds: 90
+  # A web clip's window and pacing, in px and ms.
+  web:
+    width: 1000
+    height: 900
+    step_ms: 700
+    typing_ms: 45
+    # How long the last frame holds.
+    hold_ms: 2500
+  # What every format is cut to from the recording.
+  encode:
+    fps: 10
+    # Frames wider than this are scaled down to it. 0 keeps the recording's width.
+    width: 800
+    webp_quality: 80
+    mp4_crf: 28
+    jxl_distance: 1.0
+    # A terminal has few colours, so a small palette with no dither keeps a clip small.
+    gif_colours: 48
+    # The poster is the last frame, this many seconds from the end.
+    poster_seconds: 0.5
+  timeouts:
+    # Listing ffmpeg's encoders.
+    probe_seconds: 30
+    # One VHS recording, and one web recording's page actions.
+    vhs_seconds: 900
+    step_seconds: 30
+    ffmpeg_seconds: 600
+  # The VHS release a terminal clip records with: a URL and SHA-256 a platform,
+  # from the release's checksums.txt. Bump version and every digest together.
+  vhs:
+    version: 2.0.1
+    assets:
+      linux-x86_64:
+        url: https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Linux_x86_64.tar.gz
+        sha256: 3924d3e9fc9ae84704171475c4bc3d139a22b292025ed9d1c26dca1bd73ae9f2
+      linux-arm64:
+        url: https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Linux_arm64.tar.gz
+        sha256: 40dd3f91461e95c20193bbec9b76089d1c164638a883e1cc9c83b588036f77a0
+      darwin-x86_64:
+        url: https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Darwin_x86_64.tar.gz
+        sha256: f83030b8caec560ba00635207e807b189b716eba6a2835374d557a93ec97dab1
+      darwin-arm64:
+        url: https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Darwin_arm64.tar.gz
+        sha256: fd6ebdca9c4d824926c6eaf1d52c3ab164d47b122bcd155dbcb5bb8d0c5d0438
+      windows-x86_64:
+        url: https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Windows_x86_64.zip
+        sha256: b2177702508861425704e7ee8d1bc815f6f4dbd98267030ad06fa0491cedd077
+
 # Where `merrow skill install` puts merrow's agent skill: Claude Code's
 # personal skills dir.
 skill_dir: ~/.claude/skills
