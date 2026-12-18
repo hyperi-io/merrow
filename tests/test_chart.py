@@ -1,11 +1,17 @@
+import base64
+import io
 import json
+import re
 import struct
 
 import pytest
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
 from typer.testing import CliRunner
 
 from merrow import config, destination
-from merrow.chart import build, data, lint, model, publish, theme
+from merrow.chart import build, data, draw, lint, model, publish, theme
 from merrow.chart.draw import trimmed
 from merrow.cli import app
 
@@ -435,6 +441,55 @@ def test_trimming_names_the_common_font_once_and_drops_unread_attributes():
         '<svg font-family="Inter" width="10" height="5"><g>'
         '<text>a</text><text>b</text><text font-family="Serif">c</text></g></svg>'
     )
+
+
+def tiny_font(cmap):
+    built = FontBuilder(1000, isTTF=True)
+    glyphs = [".notdef", *cmap.values()]
+    built.setupGlyphOrder(glyphs)
+    built.setupCharacterMap({ord(char): name for char, name in cmap.items()})
+    pen = TTGlyphPen(None)
+    pen.moveTo((0, 0))
+    pen.lineTo((0, 500))
+    pen.lineTo((400, 0))
+    pen.closePath()
+    built.setupGlyf({name: pen.glyph() for name in glyphs})
+    built.setupHorizontalMetrics({name: (500, 0) for name in glyphs})
+    built.setupHorizontalHeader(ascent=800, descent=-200)
+    built.setupNameTable({"familyName": "Tiny", "styleName": "Regular"})
+    built.setupOS2()
+    built.setupPost()
+    out = io.BytesIO()
+    built.save(out)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("svg", "glyphs"),
+    [
+        (
+            '<svg width="9"><text>a&amp;</text><tspan>a</tspan></svg>',
+            {".notdef", "a", "ampersand"},
+        ),
+        ('<svg width="9"><text>b</text></svg>', {".notdef", "b"}),
+        ('<svg width="9"><g/></svg>', None),
+    ],
+)
+def test_an_svg_embeds_only_the_glyphs_its_text_draws(svg, glyphs):
+    chart_font = draw.Font(
+        "Tiny", tiny_font({"a": "a", "b": "b", "c": "c", "&": "ampersand"})
+    )
+    out = draw.embedded(svg, chart_font)
+    if glyphs is None:
+        assert out == svg
+        return
+    found = re.search(
+        r"<svg [^>]*><style>@font-face\{font-family:Tiny;.*base64,([^)]*)\)", out
+    )
+    assert found is not None
+    cut = TTFont(io.BytesIO(base64.b64decode(found[1])))
+    assert cut.flavor == "woff2"
+    assert set(cut.getGlyphOrder()) == glyphs
 
 
 FILES = {

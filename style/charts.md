@@ -41,4 +41,4 @@ The `chart` group in `src/merrow/profiles/house.tokens.json` and `house-dark.tok
 | category text 1 to 4 | `#0072B2` `#007A5A` `#A8507F` `#000000` | `#56B4E9` `#009E73` `#CC79A7` `#4D9DE0` |
 | cost scale | `#FCE3D3` to `#C2410C` | `#3D2516` to `#F0883E` |
 
-Type is Inter, bundled with merrow: title 17 px at weight 650, labels 13 at 500, values 12.5 at 600, second lines 11.5, ticks 12. A dot is 70 px2, a row 40 px, the plot 440 px wide.
+Type is Inter, embedded in each SVG with only the glyphs it draws: title 17 px at weight 650, labels 13 at 500, values 12.5 at 600, second lines 11.5, ticks 12. A dot is 70 px2, a row 40 px, the plot 440 px wide.

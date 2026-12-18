@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "Mermaid diagram automation for people, now updated for AI too."
 readme = "README.md"
 requires-python = ">=3.15"
-license = "Apache-2.0 AND OFL-1.1"
-license-files = ["LICENSE", "src/merrow/fonts/inter.LICENSE"]
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{ name = "HyperI Team", email = "dev@hyperi.io" }]
 classifiers = [
     "Programming Language :: Python :: 3 :: Only",
@@ -22,7 +22,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-render = ["httpx>=0.28.1", "playwright>=1.64.1", "scalo[http]>=2.32.20", "stamina>=26.1"]
+render = [
+    "brotlicffi>=1.2.1.0",
+    "fonttools>=4.69.1",
+    "httpx>=0.28.1",
+    "playwright>=1.64.1",
+    "scalo[http]>=2.32.20",
+    "stamina>=26.1",
+]
 packs = [
     "httpx>=0.28.1",
     "nvchecker>=2.22",

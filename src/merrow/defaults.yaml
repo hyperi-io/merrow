@@ -149,9 +149,13 @@ chart:
   bundles:
     - {package: vega, file: package/build/vega.min.js}
     - {package: vega-lite, file: package/build/vega-lite.min.js}
-  # The font a chart is laid out in, loaded by the page so the host's fonts
-  # never move a label. A reference repo's file of this path wins.
-  font: fonts/inter-variable.woff2
+  # The font a chart is laid out in, so the host's fonts never move a label.
+  # It comes from an npm package the lock pins, and each SVG embeds the
+  # glyphs it uses. A reference repo sets `path:` to its own woff2 instead.
+  font:
+    family: Inter
+    package: "@fontsource-variable/inter"
+    file: package/files/inter-latin-wght-normal.woff2
   lint:
     # Values spread past this many times need a log axis, and `scale: auto` takes one.
     log_spread: 10
