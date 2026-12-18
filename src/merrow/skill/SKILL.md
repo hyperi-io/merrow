@@ -1,6 +1,6 @@
 ---
 name: merrow-diagrams
-description: Draw, render and lint a diagram or a chart with merrow, from a diagram file, hand-written Mermaid, or a data file and a chart file. Use when a page, slide or video needs a new or changed Mermaid diagram or data chart, or either fails merrow lint.
+description: Draw, render and lint a diagram or a chart with merrow, from a diagram file, hand-written Mermaid, or a data file and a chart file, and record a terminal or web clip. Use when a page, slide or video needs a new or changed Mermaid diagram or data chart, or either fails merrow lint.
 ---
 
 # Drawing a diagram with merrow
@@ -56,6 +56,30 @@ A chart is plotted data: a benchmark, a comparison, a trend. The rules are [char
 
 3. `merrow chart render how-fast.yaml --out docs/img --page` writes a light and a dark SVG and prints each drawing's findings and skipped rows, then the `<picture>` block. It exits 1 on a finding: fix the chart file, never the SVG. `--destination slide` or `video` adds PNGs.
 4. Open both SVGs. Lint measures overlaps, contrast and the axis, not whether the title is true.
+
+## Clips
+
+A clip is a terminal or web walkthrough as an animated image, for a README, a docs page or a video. Write a clip file, one clip each, and `merrow clip schema` prints its fields.
+
+```yaml
+kind: terminal
+setup: cd demo
+scenes:
+  - title: Draw it, light and dark
+    steps:
+      - run: merrow graph render pipeline.yaml --out out/
+  - title: Lint what it drew
+    steps:
+      - run: merrow diagram lint out/pipeline.mmd
+```
+
+A terminal clip types each step at a shell prompt, records it with VHS and waits for the prompt before the next. `wait: <ms>` pauses in place of the prompt, and `cut_after: <ms>` shows a long step's first moments, then jumps to its end. `in: repl` runs a scene in one interpreter session. A `session` runs every scene in a shell opened off screen, such as `ssh lab`. A web clip has a `url` (a path is a file beside the clip file) and `click`, `tap`, `type`, `press` and `wait` steps, recorded in merrow's Chrome and cropped by `crop`.
+
+1. `merrow tools ensure --clip` fetches the pinned VHS and checks the host's ffmpeg can write each format. ffmpeg is never bundled.
+2. `merrow clip render tour.yaml --out docs/img` writes `tour.webp` and a poster `tour.png`, and prints a JSON line a file. `--format webp,mp4,gif,apng,jxl` picks others, and `--theme` picks a terminal's look: `house`, `solarized-dark`, `solarized-light`, a theme a reference repo adds under `clip.themes`, or any VHS built-in name.
+3. Link the WebP as an image with alt text that says what the clip shows. Keep it under 10 s, and cut a long step with `cut_after`.
+
+Animated WebP is the default: small, and every current browser plays it. MP4 is smaller still but a README can't play it inline. GIF is 256 colours. APNG and JPEG XL come out many times the WebP's size for a terminal, and Edge doesn't decode JPEG XL.
 
 ## What goes wrong
 
