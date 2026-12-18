@@ -849,6 +849,10 @@ def test_a_diagram_inside_the_limits_has_no_layout_problems():
             {"wrapped": ["schema-registry-checker (1 written, 3 shown)"]},
             "a label wraps past 2 lines or breaks a name mid-word: schema-registry-checker",
         ),
+        (
+            {"strays": ["a blank arrow label at 6, 14"]},
+            "[stray-mark] a mark drawn away from the diagram: a blank arrow label at 6, 14",
+        ),
     ],
 )
 def test_a_layout_fault_is_named(measured, said):
@@ -1191,7 +1195,6 @@ def test_the_house_placement_lines_up_what_the_old_placement_left_off_centre(
     layouts = {
         "house": written,
         "network_simplex": written.replace(BALANCED, ""),
-        "dagre": written.replace("config:\n", "config:\n  layout: dagre\n", 1),
         "merged": written.replace(BALANCED, BALANCED + "    mergeEdges: true\n"),
     }
     settings = config.load()
@@ -1214,13 +1217,59 @@ def test_the_house_placement_lines_up_what_the_old_placement_left_off_centre(
     # inside the A5 limit.
     assert found["house"] == []
     assert found["network_simplex"] == ["centred-fan"]
-    assert "row-line" in found["dagre"]
     # Merged arrows join the matcher's line to the bus the field scanners
     # split from, so it reads as an arrow on to the formats.
     assert said["merged"] == [
         "[implied-arrow] A6 arrows drawn as one line read as Matcher primitive -> "
         "Formats and nesting parser, an arrow the diagram doesn't have"
     ]
+
+
+HIDE_BLANK = "    span.edgeLabel:empty{display:none}\n"
+
+
+def test_a_blank_arrow_label_or_a_mark_clear_of_the_drawing_is_a_stray(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    parts = ROOT / "tests" / "fixtures" / "parts.yaml"
+    result = CliRunner().invoke(
+        app, ["graph", "write", str(parts), "--out", str(tmp_path)]
+    )
+    assert result.exit_code == 0, result.output
+    written = (tmp_path / "parts.mmd").read_text(encoding="utf-8")
+    assert HIDE_BLANK in written, "the house front hides a blank arrow label"
+    dagre = written.replace("config:\n", "config:\n  layout: dagre\n", 1)
+    layouts = {
+        "house": written,
+        "dagre": dagre,
+        "dagre_unhidden": dagre.replace(HIDE_BLANK, ""),
+        "moved_label": '---\nconfig:\n  themeCSS: "g.edgeLabel{transform:translate'
+        '(900px,300px)}"\n---\nflowchart LR\n  A[Read] -- yes --> B[Write]\n',
+        "titled": "---\ntitle: Parts\n---\nflowchart LR\n  A[Read] --> B[Write]\n",
+    }
+    settings = config.load()
+    rendered = dc.render(
+        [dc.Block(name, source) for name, source in layouts.items()],
+        bundle.path(settings),
+        PAGE.limits["column"],
+        settings,
+    )
+    strays = {
+        name: measured["strays"]
+        for name, measured in zip(layouts, rendered, strict=True)
+    }
+    assert strays["house"] == strays["dagre"] == strays["titled"] == []
+    assert rendered[1]["width"] < rendered[2]["width"], "a hidden label takes no room"
+    # dagre gives each of the 7 unlabelled arrows an empty label at the origin,
+    # and the house pill border and padding paint it.
+    blank = strays["dagre_unhidden"]
+    assert len(blank) == 7, blank
+    assert all(mark.startswith("a blank arrow label at ") for mark in blank), blank
+    found = dc.layout_problems(rendered[2], PAGE, PROFILE)
+    assert sum(findings.finding_id(problem) == "stray-mark" for problem in found) == 7
+    [moved] = strays["moved_label"]
+    assert moved.startswith('"yes" clear of the drawing at '), moved
 
 
 @pytest.mark.parametrize(

@@ -13,7 +13,8 @@ accessibility lines, the caption and the banned syntax. The render pass lays the
 diagram out with Mermaid in a browser page and measures what a reader sees:
 its size, and for a flowchart the node and arrow counts, crossed lines, lines
 through boxes, overlapping labels, skip arrows, orphan boxes, labels that wrap
-past 2 lines and the alignment rules A1 to A6. A state diagram gets the same line checks, less the back-arrow
+past 2 lines, the alignment rules A1 to A6 and marks drawn away from the
+diagram. A state diagram gets the same line checks, less the back-arrow
 limit, and a sequence diagram's autonumber badges are checked against its labels.
 
     python -m merrow.lint.diagram_check FILE... [--no-render] [--png DIR] [--json]
@@ -705,6 +706,10 @@ def layout_problems(
         )
         for name in result.get("wrapped", [])
     ]
+    problems += [
+        finding("stray-mark", f"a mark drawn away from the diagram: {mark}")
+        for mark in result.get("strays", [])
+    ]
     return problems
 
 
@@ -1124,6 +1129,36 @@ window.measure = async (src, cfg, id, dir) => {
     const jumped = n => (across ? n.b.x0 > lo && n.b.x1 < hi : n.b.y0 > lo && n.b.y1 < hi) && row(n);
     // The one dotted feedback arrow runs back across the columns by design.
     if (!(back && e.dotted) && nodes.some(n => n !== e.from && n !== e.to && jumped(n))) res.skips.push(name(e));
+  }
+  // A painted mark away from the drawing: a blank arrow label, a label never moved off the origin, or
+  // anything clear of every box, subgraph, arrow and the title. Positions are px from the diagram's top-left.
+  res.strays = [];
+  if (ends.length) {
+    const at = svg.getBoundingClientRect(), rect = el => el.getBoundingClientRect();
+    const drawn = 'g.node, g.icon-shape, g.cluster, path.flowchart-link, path.transition, text.flowchartTitleText, text.statediagramTitleText';
+    const parts = [...svg.querySelectorAll(drawn)].map(rect);
+    const hull = {x0: Math.min(...parts.map(r => r.left)) - 4, y0: Math.min(...parts.map(r => r.top)) - 4,
+                  x1: Math.max(...parts.map(r => r.right)) + 4, y1: Math.max(...parts.map(r => r.bottom)) + 4};
+    const seen = c => !!c && c !== 'none' && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c);
+    const painted = el => {
+      const s = getComputedStyle(el), r = rect(el);
+      if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0 || r.width + r.height === 0) return false;
+      if (el instanceof SVGElement) return el.tagName === 'text' ? !!el.textContent.trim() : seen(s.fill) || (seen(s.stroke) && parseFloat(s.strokeWidth) > 0);
+      const own = [...el.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim());
+      return r.width * r.height > 0 && (own || seen(s.backgroundColor) || (parseFloat(s.borderTopWidth) > 0 && seen(s.borderTopColor)));
+    };
+    const marks = new Map();
+    for (const el of svg.querySelectorAll('rect, path, polygon, circle, ellipse, line, polyline, text, foreignObject *')) {
+      if (el.closest('defs, marker, style, title, desc') || !painted(el)) continue;
+      const owner = el.closest('g.edgeLabel, g.node, g.icon-shape, g.cluster') || el, r = rect(el);
+      const label = owner.matches('g.edgeLabel'), words = text(owner);
+      const clear = r.right < hull.x0 || r.left > hull.x1 || r.bottom < hull.y0 || r.top > hull.y1;
+      const why = label && !words ? 'a blank arrow label'
+        : label && !owner.getAttribute('transform') ? 'arrow label "' + words + '" left at the origin'
+        : clear ? (words ? '"' + words + '"' : 'a ' + el.tagName) + ' clear of the drawing' : '';
+      if (why && !marks.has(owner)) marks.set(owner, why + ' at ' + Math.round(r.left - at.left) + ', ' + Math.round(r.top - at.top));
+    }
+    res.strays = [...marks.values()];
   }
   const counts = ends.map(n => edges.filter(e => e.from === n || e.to === n).length);
   res.busiest = Math.max(0, ...counts);

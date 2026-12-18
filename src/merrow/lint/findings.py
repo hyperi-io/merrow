@@ -50,6 +50,7 @@ IDS = frozenset(
         "skip-arrow",
         "state-default-class",
         "state-direction",
+        "stray-mark",
         "subgraphs",
         "text-diagram",
         "through-box",

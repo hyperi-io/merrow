@@ -124,6 +124,7 @@ profiles:
             .labelBkg{background:transparent!important}
             span.edgeLabel{display:inline-block;background:{color.paper}!important;color:{color.ink-edge};border:{stroke.pill} solid {color.rule};border-radius:999px;padding:2px 10px;font-size:{font.size.edge};font-weight:500}
             span.edgeLabel p{background:transparent!important}
+            span.edgeLabel:empty{display:none}
             .label-icon{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
             .icon-shape path[stroke-width="0"][fill="none"]{fill:{color.paper};stroke:{color.paper};stroke-width:12px;stroke-linejoin:round}
             .icon-shape p{background:transparent!important;color:{color.page-ink}}
