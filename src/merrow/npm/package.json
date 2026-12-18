@@ -2,6 +2,8 @@
   "name": "merrow-mermaid",
   "private": true,
   "dependencies": {
-    "mermaid": "12.3.0"
+    "mermaid": "12.3.0",
+    "vega": "6.4.2",
+    "vega-lite": "6.5.0"
   }
 }

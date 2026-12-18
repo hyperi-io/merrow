@@ -1,8 +1,8 @@
-"""The Mermaid bundle render and lint run in a browser page.
+"""The pinned script bundles a browser page runs: Mermaid for diagrams, Vega and Vega-Lite for charts.
 
-npm/package-lock.json pins it and Renovate keeps it current. merrow downloads
-the tarball the lock names, checks it against the lock's sha512 integrity, and
-caches the bundle file from it, so no Node.js install is needed.
+npm/package-lock.json pins each and Renovate keeps them current. merrow
+downloads the tarball the lock names, checks it against the lock's sha512
+integrity, and caches the bundle file from it, so no Node.js install is needed.
 """
 
 import base64
@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import tarfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -28,9 +29,9 @@ def _pin(package: str) -> dict[str, str]:
     return lock["packages"][f"node_modules/{package}"]
 
 
-def version(settings: Any) -> str:
-    """Return the Mermaid version the lock pins."""
-    return _pin(settings.get("render")["bundle"]["package"])["version"]
+def version(settings: Any, package: str = "") -> str:
+    """Return the version the lock pins for `package`, Mermaid's by default."""
+    return _pin(package or settings.get("render")["bundle"]["package"])["version"]
 
 
 def _integrity(data: bytes) -> str:
@@ -38,12 +39,20 @@ def _integrity(data: bytes) -> str:
 
 
 def path(settings: Any) -> Path:
-    """Return the cached bundle file, downloading the pinned tarball when missing.
+    """Return the cached Mermaid bundle file, downloading the pinned tarball when missing.
 
     Raises:
         BundleError: The tarball doesn't match the lock, or lacks the bundle file.
     """
-    wanted = settings.get("render")["bundle"]
+    return fetch(settings, settings.get("render")["bundle"])
+
+
+def fetch(settings: Any, wanted: Mapping[str, Any]) -> Path:
+    """Return one cached bundle file: `wanted` names the npm `package` and the `file` in its tarball.
+
+    Raises:
+        BundleError: The tarball doesn't match the lock, or lacks the bundle file.
+    """
     pin = _pin(wanted["package"])
     member = str(wanted["file"])
     target = (
