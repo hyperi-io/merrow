@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from merrow import bundle as pinned
-from merrow import config, destination
+from merrow import config, destination, packs
 from merrow.config import contained
 from merrow.destination import Destination
 from merrow.fence import fences, inside
@@ -1424,6 +1424,9 @@ def main(argv: list[str] | None = None) -> int:
         blocks += found
         page_level += problems
     settings = config.load()
+    packs.ensure_for(
+        settings, [ref for block in blocks for ref in packs.mermaid_refs(block.source)]
+    )
     where = destination.load(settings, args.destination or None)
     default = load(settings, args.profile or None)
     loaded: dict[str, Profile | None] = {}

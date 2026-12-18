@@ -1,6 +1,6 @@
 # Worked examples
 
-Each folder holds a diagram file, the Mermaid merrow writes from it, and light and dark SVGs. `make examples` regenerates them all. The AWS ones need `merrow pack build aws-icons aws-groups` first, the Kubernetes one `merrow pack build kubernetes-icons`, the Flink one `carbon-icons` and the OpenShift one `redhat-icons`.
+Each folder holds a diagram file, the Mermaid merrow writes from it, and light and dark SVGs. `make examples` regenerates them all. The AWS, Kubernetes, Flink and OpenShift ones draw from publisher icon packs, which merrow builds the first time a diagram needs one.
 
 | Example | Profile | What it shows |
 |---|---|---|

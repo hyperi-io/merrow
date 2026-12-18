@@ -251,4 +251,4 @@ def build(
         to_svg,
         options.get("size"),
     )
-    return Built(f"{source.prefix}.json", built, asdict(report))
+    return Built(f"{source.pack}.json", built, asdict(report))
