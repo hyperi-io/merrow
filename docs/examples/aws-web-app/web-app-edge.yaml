@@ -14,7 +14,7 @@ nodes:
   - {id: acm, object: aws.acm, group: cloud}
   - {id: alb, object: aws.alb, group: pub}
 edges:
-  - {source: client, target: r53, label: "1"}
+  - {source: client, target: r53}
   - {source: r53, target: waf}
   - {source: waf, target: cf}
   - {source: cf, target: s3}

@@ -1,21 +1,25 @@
 # Diagram standard research
 
+<!-- doc-age: history -->
+
 Why [`style/diagrams.md`](../style/diagrams.md) says what it says: the sources, the decisions, the test evidence and what is still unverified. Nobody needs this page to follow the standard.
 
 ## Problem
 
 - LLM-written docs drift from Mermaid to text-box diagrams. One product's internals page drew its architecture with box-drawing characters in a `text` fence.
 - When an LLM does write Mermaid, the structure is right and the presentation is poor: tall `graph TD` chains that waste the page width, no colour or arbitrary colour, lines that cross and run through boxes, and one diagram that tries to show everything.
-- The earlier standard set a node cap, a five-colour brand palette and a shape list. It gave no way to split a system across diagrams, no layout method, and no check an author could run.
+- The earlier standard set a node cap, a five-colour brand palette and a list of node shapes. It gave no way to split a system across diagrams, no layout method, and no check an author could run.
 
 ## Sources and what we took
+
+Each source, its claim, and the rule it became:
 
 | Source | What it says | What we took |
 |---|---|---|
 | [C4 model, diagrams](https://c4model.com/diagrams) | Four zoom levels: context, containers, components, code. Context and container diagrams are enough for most teams | The levels L1 to L4, and "expand only what the docs explain" |
 | [C4 model, notation](https://c4model.com/diagrams/notation) | Every diagram has a title stating type and scope, and a key | Title format, the caption as the key, one level per diagram |
 | [C4 review checklist](https://c4model.com/diagrams/checklist) | Yes/no questions on title, scope, element naming and relationships | The review checklist |
-| Data flow diagram levelling (Yourdon and DeMarco, Gane and Sarson), [summary](https://www.w3computing.com/systemsanalysis/developing-data-flow-diagrams) | A child diagram cannot have inputs or outputs its parent process lacks ("balancing") | The balance rule |
+| [Data flow diagram levelling](https://www.w3computing.com/systemsanalysis/developing-data-flow-diagrams) (Yourdon and DeMarco) | A child diagram cannot have inputs or outputs its parent process lacks ("balancing") | The balance rule |
 | IDEF0, FIPS PUB 183, [summary](https://support.unicomsi.com/manuals/systemarchitect/11482/Architecting_and_designing/IDEF.22.21.html) | A child diagram has 3 to 6 boxes, and fewer than 3 is not decomposed | The fan-out rule, at 3 to 7 |
 | ISO 5807:1985 | Standard flowchart symbols | The five node outlines. The subroutine symbol marks a process described elsewhere |
 | Moody, "The 'Physics' of Notations", IEEE TSE 35(6), 2009 | One symbol per concept, symbols easy to tell apart, text with graphics, complexity managed explicitly | Outline and colour rules, the node limit, the levels |
@@ -35,13 +39,15 @@ Why [`style/diagrams.md`](../style/diagrams.md) says what it says: the sources, 
 
 ## Decisions
 
+Each choice the standard makes, and the reason for it:
+
 | Decision | Why |
 |---|---|
 | Mermaid alone | Text in the repo, diffable, renders to scalable SVG on GitHub and every docs generator we use |
 | `flowchart LR` by default | Docs columns are wide and short. An 11-step `TD` chain rendered 168 x 944 px, and the same steps staged rendered 744 x 465 px |
 | 5 columns, 1250 px natural width | Mermaid scales a wide diagram down to the column. Past about 1250 px, 16 px text drops under 11 px in an 860 px column |
 | 12 nodes | Published Mermaid style guides cap at 15 to 20. Lower leaves room for a child diagram's neighbours |
-| Five diagram types | Fewer types, fewer ways to be inconsistent. Wire formats and schedules read better as tables. `classDiagram` stays for trait and interface hierarchies, which Rust and TypeScript docs draw |
+| Five diagram types | Fewer types, fewer ways to be inconsistent. Wire formats and schedules read better as tables. `classDiagram` stays for Rust and TypeScript traits |
 | Five outlines, bracket syntax | Bracket syntax works in every Mermaid release. The `@{ shape }` syntax needs 11.3.0 or later |
 | External systems are rectangles with a dashed border | The dash carries the meaning without colour, and one outline fewer has to be learned |
 | Dotted arrows mean async, optional or failure | One non-main style covers the three cases a reader needs told apart from the main path, and the caption says which |
@@ -56,7 +62,7 @@ Why [`style/diagrams.md`](../style/diagrams.md) says what it says: the sources, 
 | Boundary arrows match the parent | From DFD balancing. Parent and child consistency becomes a mechanical check |
 | Stacked boundary form attaches arrows to the boundary | Forced by Mermaid: a subgraph's `direction` is ignored once an inner node links outside |
 | Column plan before code | The layout cannot be seen from the source. Planning columns and rows first is the cheapest way to avoid crossings |
-| The proportion holds flowcharts and state diagrams | A two-relationship ER diagram renders 147 x 470, taller than wide by its nature. Sequence, ER and class diagrams are held by the width and height limits alone |
+| The proportion holds flowcharts and state diagrams | A two-relationship ER diagram renders 147 x 470, taller than wide. Other types get the width and height limits alone |
 | No longer links in the repair ladder | `a ---> b` is ignored by Mermaid 12.3.0 and makes a skip arrow on 11.17.2 |
 | A queue or topic is `async`, a table or database is `store` | Both are cylinders. Naming each thing in one class stops two authors colouring a topic two ways |
 | No shared pairs | Two nodes in one column that both link to the same two nodes in the next form a cycle between two columns, which cannot be drawn without a crossing |
@@ -65,9 +71,7 @@ Why [`style/diagrams.md`](../style/diagrams.md) says what it says: the sources, 
 
 ## Test evidence
 
-### Template sizes
-
-Natural SVG size in px, measured by the checker in Chrome 157 in an 860 px column. Light and dark are identical.
+Each template's natural SVG size in px, measured by the checker in Chrome 157 in an 860 px column. Light and dark are identical.
 
 | Template | Mermaid 12.3.0 | Mermaid 11.17.2 |
 |---|---|---|
@@ -82,7 +86,7 @@ Natural SVG size in px, measured by the checker in Chrome 157 in an 860 px colum
 
 All eight pass the checker's source and render passes on both releases.
 
-### Mermaid rendering
+What Mermaid's renderer did when we tested it:
 
 | Finding | Detail |
 |---|---|
@@ -92,29 +96,25 @@ All eight pass the checker's source and render passes on both releases.
 | A six-column LR child diagram is too wide | Four inner steps and two neighbours: 1265 px in v12 |
 | A coloured `box` in a sequence diagram fails in dark mode | Light theme text on a pale fill. An uncoloured `box` is fine |
 | `click ... href` renders a link under `securityLevel: strict` | The anchor is present in the SVG in both versions |
-| A labelled arrow is one column longer than a plain one | A source with one plain and one labelled arrow to two free boxes puts the labelled box a column further out (552 x 152), and the checker reports a skip arrow. Where both boxes feed one sink they share a column (639 x 152) |
+| A labelled arrow is one column longer than a plain one | One plain and one labelled arrow to two free boxes put the labelled box a column out (552 x 152), a skip arrow. Feeding one sink, they share a column |
 | A longer link (`a ---> b`) is no repair | On 12.3.0 the node stays in its column. On 11.17.2 it moves, and the arrow jumps the box between |
 | `maid` 0.0.29 rejects `accTitle` and `accDescr` in a flowchart | It reports `FL-LINK-MISSING` on the line, so it cannot check a diagram written to R7 |
 
 The first two rows and the last three come from the checker. The other four were not re-run.
 
-### Palette contrast
-
-WCAG contrast ratios. Thresholds are 4.5:1 for text and 3:1 for graphics. The canvases are white, GitHub dark `#0D1117` and the docs site dark `#1B1B1D`.
+The palette's WCAG contrast ratios. Thresholds are 4.5:1 for text and 3:1 for graphics. The canvases are white, GitHub dark `#0D1117` and the docs site dark `#1B1B1D`.
 
 | Class | Text on fill | Border on fill | Border on white | Border on `#0D1117` | Border on `#1B1B1D` |
-|---|---|---|---|---|---|
-| `default` | 17.06 | 4.55 | 4.76 | 3.98 | 3.61 |
-| `core` | 12.19 | 4.26 | 5.19 | 3.65 | 3.32 |
-| `store` | 11.93 | 4.72 | 5.48 | 3.46 | 3.14 |
-| `async` | 13.07 | 4.21 | 5.06 | 3.74 | 3.40 |
-| `decision` | 12.22 | 4.33 | 4.87 | 3.89 | 3.53 |
-| `error` | 11.84 | 4.21 | 5.18 | 3.65 | 3.32 |
-| `ext` | 12.85 | 4.23 | 4.83 | 3.91 | 3.56 |
+|---|---:|---:|---:|---:|---:|
+| `default` | 17.1 | 4.55 | 4.76 | 3.98 | 3.61 |
+| `core` | 12.2 | 4.26 | 5.19 | 3.65 | 3.32 |
+| `store` | 11.9 | 4.72 | 5.48 | 3.46 | 3.14 |
+| `async` | 13.1 | 4.21 | 5.06 | 3.74 | 3.40 |
+| `decision` | 12.2 | 4.33 | 4.87 | 3.89 | 3.53 |
+| `error` | 11.8 | 4.21 | 5.18 | 3.65 | 3.32 |
+| `ext` | 12.9 | 4.23 | 4.83 | 3.91 | 3.56 |
 
 A typical brand set fails here: a light blue passes on dark and fails on white, and a navy does the reverse. So `core` keeps the Okabe-Ito blue, and a brand colour goes in a reference repo with one value per theme.
-
-### The checker
 
 `merrow diagram lint` was run on diagrams built to break one rule each, on both Mermaid releases.
 
@@ -134,6 +134,8 @@ Five diagrams redrawn to the standard pass. Two gaps the standard covers: three 
 Across that product's four repos' `docs/` trees: 165 Markdown files, 62 with diagrams, 36 top-down flowcharts, 69 left-to-right, 18 of other types, and none with `accTitle` or `accDescr`.
 
 ## Not verified
+
+Claims the standard rests on that no test has confirmed yet:
 
 | Item | Status |
 |---|---|
@@ -159,6 +161,8 @@ Across that product's four repos' `docs/` trees: 165 Markdown files, 62 with dia
 - Run the checker's source pass in CI on changed pages. The render pass needs Chrome.
 
 ## Rejected options
+
+Options we looked at and didn't take:
 
 | Option | Why not |
 |---|---|
