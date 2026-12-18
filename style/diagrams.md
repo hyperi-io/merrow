@@ -297,6 +297,7 @@ config:
     .labelBkg{background:transparent!important}
     span.edgeLabel{display:inline-block;background:#FFFFFF!important;color:#1E293B;border:1px solid #94A3B8;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500}
     span.edgeLabel p{background:transparent!important}
+    span.edgeLabel:empty{display:none}
     .label-icon{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
     .icon-shape path[stroke-width="0"][fill="none"]{fill:#FFFFFF;stroke:#FFFFFF;stroke-width:12px;stroke-linejoin:round}
     .icon-shape p{background:transparent!important;color:#0F172A}
@@ -485,7 +486,7 @@ merrow diagram lint docs/page.md
 | Pass | Reads | Reports |
 |---|---|---|
 | Source | The Mermaid text and the page lines around it | Type and direction, `accTitle` and `accDescr`, intro sentence and caption, class lines against "Colour", banned syntax, a fence the destination's renderer can't draw, text diagrams (box borders or arrow chains) in `text` and untagged fences |
-| Render | The laid-out SVG | Size and proportion for every type. For flowcharts: node, subgraph and arrow counts, crossed lines, lines through boxes, overlapping labels, skip arrows, arrows against the flow, boxes with no arrow, no `~~~` link and no subgraph, labels that wrap past 2 lines or break a name mid-word, and the alignment rules A1 to A6. State diagrams get the same line checks except the back-arrow limit, because a state machine loops. Sequence diagrams: an autonumber badge on a label or another badge |
+| Render | The laid-out SVG | Size and proportion for every type. For flowcharts: node, subgraph and arrow counts, crossed lines, lines through boxes, overlapping labels, skip arrows, arrows against the flow, boxes with no arrow, no `~~~` link and no subgraph, labels that wrap past 2 lines or break a name mid-word, the alignment rules A1 to A6, and a mark drawn clear of the drawing or a blank arrow label painted at the top-left. State diagrams get the same line checks except the back-arrow limit, because a state machine loops. Sequence diagrams: an autonumber badge on a label or another badge |
 
 - A page has every `mermaid` fence checked. A `.mmd` file is one diagram with no wrapper.
 - Sequence, state, ER and class diagrams get the source pass and the size checks. Their lines are not measured.
