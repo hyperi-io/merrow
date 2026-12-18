@@ -296,9 +296,7 @@ def _written(
     icons = [
         str(fields["icon"]) for fields in found.objects.values() if fields.get("icon")
     ]
-    icons += [
-        library[ref].icon for ref in named if ref in library and library[ref].icon
-    ]
+    icons += [icon for ref in named if ref in library and (icon := library[ref].icon)]
     if packs.ensure_for(
         settings, [*(ref for ref in named if ref not in library), *icons]
     ):
