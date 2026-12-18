@@ -190,3 +190,36 @@ def poster(
         *("-frames:v", "1", str(target)),
     ]
     _run(ffmpeg, argv, settings, target)
+
+
+def join(
+    ffmpeg: str,
+    source: Path,
+    still: Path,
+    target: Path,
+    size: tuple[int, int],
+    seconds: float,
+    settings: Any,
+    crop: str = "",
+    start: float = 0.0,
+) -> None:
+    """Write `source`, cropped and from `start`, then `still` held `seconds`, as one lossless MKV.
+
+    Both are set to `size`, so the encoders then cut the joined file as they
+    would a recording.
+
+    Raises:
+        ClipError: ffmpeg failed or timed out.
+    """
+    fps = settings.get("clip")["encode"]["fps"]
+    frame = f"fps={fps},scale={size[0]}:{size[1]},setsar=1,format=yuv420p"
+    first = f"{crop}," if crop else ""
+    graph = f"[0:v]{first}{frame}[a];[1:v]{frame}[b];[a][b]concat=n=2:v=1:a=0"
+    argv = [
+        *(("-ss", f"{start:.2f}") if start > 0 else ()),
+        *("-i", str(source)),
+        *("-loop", "1", "-framerate", str(fps), "-t", str(seconds), "-i", str(still)),
+        *("-filter_complex", graph),
+        *("-an", "-c:v", "ffv1", str(target)),
+    ]
+    _run(ffmpeg, argv, settings, target)

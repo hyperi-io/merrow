@@ -65,12 +65,15 @@ def _session(settings: Any, clip: Terminal) -> dict[str, str] | None:
     return found
 
 
-def tape(settings: Any, clip: Terminal, theme: str, video: Path) -> str:
+def tape(
+    settings: Any, clip: Terminal, theme: str, video: Path, shots: Path | None = None
+) -> str:
     """Return the tape that records `clip` to the MP4 `video`.
 
     A scene types its title as a comment, runs its steps and waits on the
     prompt. Ctrl+L clears the screen between scenes. VHS records no frames
     while hidden, so setup, a session's open and a `cut_after` span stay off it.
+    With `shots` each scene's last frame is kept as `<id>-<n>.png` in that directory.
 
     Raises:
         ClipError: A step can't be typed, a pattern holds a '/', or a session
@@ -142,6 +145,10 @@ def tape(settings: Any, clip: Terminal, theme: str, video: Path) -> str:
                 lines.append(done)
             lines.append(f"Sleep {use['step_ms']}ms")
         lines.append(f"Sleep {use['scene_ms']}ms")
+        if shots:
+            lines.append(
+                f"Screenshot {json.dumps(str(shots / f'{clip.id}-{index + 1}.png'))}"
+            )
     if session and session.get("close"):
         lines += [
             "Hide",
