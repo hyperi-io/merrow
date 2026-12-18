@@ -36,11 +36,11 @@ flowchart LR
       end
     end
   end
-  users -->|"1"| r53
+  users -->|1| r53
   r53 --> cf
-  waf -->|"2"| cf
-  cf -->|"3"| alb
-  alb -->|"4"| varnish
+  waf -->|2| cf
+  cf -->|3| alb
+  alb -->|4| varnish
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A

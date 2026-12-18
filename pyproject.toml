@@ -3,7 +3,7 @@ name = "merrow"
 version = "0.1.0"
 description = "Mermaid diagram automation for people, now updated for AI too."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "HyperI Team", email = "dev@hyperi.io" }]
@@ -16,19 +16,19 @@ classifiers = [
 dependencies = [
     "pydantic>=2.14",
     "pyyaml>=6.0",
-    "scalo>=2.32.9",
+    "scalo>=2.32.20",
     "tomli-w>=1.2.0",
     "typer>=0.27",
 ]
 
 [project.optional-dependencies]
-render = ["httpx>=0.28.1", "playwright>=1.64.1", "scalo[http]>=2.32.9", "stamina>=26.1"]
+render = ["httpx>=0.28.1", "playwright>=1.64.1", "scalo[http]>=2.32.20", "stamina>=26.1"]
 packs = [
     "httpx>=0.28.1",
     "nvchecker>=2.22",
     "pydot>=4.0.1",
     "pypdfium2>=5.15.2",
-    "scalo[http]>=2.32.9",
+    "scalo[http]>=2.32.20",
     "stamina>=26.1",
 ]
 all = ["merrow[render,packs]"]
@@ -65,7 +65,7 @@ packages = ["src/merrow"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py314"
+target-version = "py315"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "UP", "W", "D", "S", "TID"]

@@ -4,6 +4,8 @@ profiles:
     extends: house
     icon_node: '@{ icon: "{node.icon}", label: "{node.text}", pos: "b", h: {node.size} }'
     icon_packs: [k8s]
+    # A cluster holds its nodes, and a node its components.
+    limits: {depth: 3}
 
 objects:
   k8s.api: {label: API server, icon: "k8s:api"}

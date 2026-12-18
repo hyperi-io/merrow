@@ -27,7 +27,7 @@ def label(eid, container, text):
     }
 
 
-def arrow(eid, start, end, style="solid"):
+def arrow(eid, start, end, style="solid", **heads):
     binding = lambda target: {"elementId": target} if target else None  # noqa: E731
     return {
         "id": eid,
@@ -35,6 +35,7 @@ def arrow(eid, start, end, style="solid"):
         "startBinding": binding(start),
         "endBinding": binding(end),
         "strokeStyle": style,
+        **heads,
     }
 
 
@@ -91,6 +92,7 @@ def test_a_scene_reads_into_a_graph():
         (b"", "JSON is bad"),
         (b"[]", "no `elements` list"),
         (b'{"elements": {}}', "no `elements` list"),
+        (b"{}", "no `elements` list"),
         (b'{"elements": [1]}', "element 0 has no id"),
         (b'{"elements": [{"type": "frame"}]}', "element 0 has no id"),
         (
@@ -116,6 +118,7 @@ def test_a_scene_reads_into_a_graph():
         "empty",
         "list",
         "elements-dict",
+        "no-elements",
         "not-object",
         "no-id",
         "bad-number",
@@ -135,3 +138,27 @@ def test_rule_lists_may_have_spaces_after_the_commas():
         json.dumps(scene).encode(), {**RULES, "shapes": "rectangle, ellipse"}
     )
     assert [n.label for n in read.graph.nodes] == ["Hi"]
+
+
+@pytest.mark.parametrize(
+    ("heads", "edge"),
+    [
+        ({}, ("api", "db", True)),
+        ({"startArrowhead": "arrow", "endArrowhead": None}, ("db", "api", True)),
+        ({"startArrowhead": None, "endArrowhead": None}, ("api", "db", False)),
+        ({"startArrowhead": "arrow", "endArrowhead": "arrow"}, ("api", "db", True)),
+    ],
+    ids=["default_end", "start_only", "none", "both"],
+)
+def test_an_arrow_points_where_its_arrowhead_does(heads, edge):
+    scene = {
+        "elements": [
+            box("api", 50, 50, 100, 50),
+            label("t1", "api", "API"),
+            box("db", 300, 50, 100, 50),
+            label("t2", "db", "Database"),
+            arrow("a1", "api", "db", **heads),
+        ]
+    }
+    [found] = excalidraw.read(json.dumps(scene).encode(), RULES).graph.edges
+    assert (found.source, found.target, found.directed) == edge

@@ -146,7 +146,7 @@ Across that product's four repos' `docs/` trees: 165 Markdown files, 62 with dia
 | Which Mermaid release the docs site and GitHub run | Unknown. The checker pins 12.3.0 in `src/merrow/npm/package.json` |
 | Rendering on GitHub | Not tested |
 | The full eight-line class block in `stateDiagram-v2` | Not tested, so a state diagram copies the lines it uses |
-| Lines that run on top of each other | The checker does not report them. Right-angle routing in Mermaid 12 makes them more common |
+| Lines that run on top of each other | The checker reports them only when they read as an arrow the diagram doesn't have (A6). Two arrows between one pair, drawn on one line, pass. Right-angle routing in Mermaid 12 makes them more common |
 | Lines in sequence, state, ER and class diagrams | The checker measures their size alone. Its line checks read flowchart arrows |
 | A crossing that falls exactly on a sampled point | An earlier build missed one of the nine crossings above for this reason. No diagram was built to hit the case on purpose |
 | The checker's skip-arrow test on diagrams with nested subgraphs | Run on flat diagrams and the product pages. No nested case was built to break it |

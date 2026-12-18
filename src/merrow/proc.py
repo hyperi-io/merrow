@@ -1,5 +1,6 @@
 """Run a tool merrow drives (playwright's browser install, nvchecker) and capture its text."""
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -59,7 +60,9 @@ def _stop(process: subprocess.Popen[str]) -> None:
         )
         process.kill()
     else:
-        os.killpg(process.pid, signal.SIGKILL)
+        # The tool may have exited between the timeout and here.
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
 
 
 def tail(result: subprocess.CompletedProcess[str], lines: int = 5) -> str:

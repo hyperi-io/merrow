@@ -1,6 +1,8 @@
 import dataclasses
 import hashlib
+import http.server
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -21,6 +23,10 @@ LIMITS = Limits(
     install_timeout_seconds=10,
     detect_timeout_seconds=60,
 )
+# The test site is plain HTTP on the loopback, which a real download refuses.
+LOCAL = dataclasses.replace(
+    LIMITS, download_schemes=frozenset({"http", "https"}), private_hosts=True
+)
 
 
 def publish(root: Path, name: str, data: bytes) -> str:
@@ -32,19 +38,25 @@ def test_fetch_downloads_once_then_reuses_the_cache(site, tmp_path):
     root, base = site
     digest = publish(root, "pkg_1.zip", b"one")
     pin = Pin("1", f"{base}/pkg_1.zip", digest, 3)
-    first = fetch.fetch(tmp_path / "cache", "demo", pin, LIMITS)
+    first = fetch.fetch(tmp_path / "cache", "demo", pin, LOCAL)
     (root / "pkg_1.zip").unlink()
-    assert fetch.fetch(tmp_path / "cache", "demo", pin, LIMITS) == first
+    assert fetch.fetch(tmp_path / "cache", "demo", pin, LOCAL) == first
     assert first.read_bytes() == b"one"
 
 
 @pytest.mark.parametrize(
     ("body", "limits", "message"),
     [
-        (b"tampered", LIMITS, "the lock pins"),
-        (b"x" * 50, dataclasses.replace(LIMITS, download_bytes=10), "over 10"),
+        (b"tampered", LOCAL, "the lock pins"),
+        (b"x" * 50, dataclasses.replace(LOCAL, download_bytes=10), "over 10"),
+        (b"x", LIMITS, "http is not a download scheme"),
+        (
+            b"x",
+            dataclasses.replace(LOCAL, private_hosts=False),
+            "127.0.0.1 is a private address",
+        ),
     ],
-    ids=["sha-mismatch", "too-large"],
+    ids=["sha-mismatch", "too-large", "plain-http", "private-host"],
 )
 def test_fetch_refuses_a_download_that_breaks_its_pin(
     site, tmp_path, body, limits, message
@@ -76,7 +88,7 @@ def test_update_repins_a_moved_source_and_reports_a_broken_one(site):
     old = {"demo": Pin("pkg_1.zip", f"{base}/pkg_1.zip", "0" * 64, 3)}
 
     found = detect.detect([good, broken], {}, LIMITS.detect_timeout_seconds)
-    pins, changes = detect.update([good, broken], old, found, LIMITS)
+    pins, changes = detect.update([good, broken], old, found, LOCAL)
 
     assert pins["demo"] == Pin("pkg_2.zip", f"{base}/pkg_2.zip", new_digest, 4)
     by_source = {change.source: change for change in changes}
@@ -93,7 +105,7 @@ def test_update_leaves_an_unmoved_source_alone(site):
     source = regex_source(base)
     old = {"demo": Pin("pkg_1.zip", f"{base}/pkg_1.zip", digest, 3)}
     found = detect.detect([source], {}, LIMITS.detect_timeout_seconds)
-    pins, changes = detect.update([source], old, found, LIMITS)
+    pins, changes = detect.update([source], old, found, LOCAL)
     assert pins == old
     assert changes == []
 
@@ -133,6 +145,7 @@ def test_source_update_cli_pins_sources_a_reference_repo_adds(
         "regex": r"href=\"([^\"]*pkg_\d+\.zip)\"",
     }
     layer = {
+        "limits": {"download_schemes": ["http", "https"], "private_hosts": True},
         "sources": {
             "acme-icons": {
                 "format": "svg",
@@ -141,7 +154,7 @@ def test_source_update_cli_pins_sources_a_reference_repo_adds(
                 "url": f"{base}/{{version}}",
                 "names": [],
             }
-        }
+        },
     }
     (repo / "merrow.yaml").write_text(json.dumps(layer), encoding="utf-8")
     monkeypatch.chdir(tmp_path)
@@ -184,16 +197,73 @@ def test_a_content_check_repins_only_when_the_bytes_change(site):
     )
     assert detect.detect([source], {}, LIMITS.detect_timeout_seconds) == {}
 
-    pins, changes = detect.update([source], {}, {}, LIMITS)
+    pins, changes = detect.update([source], {}, {}, LOCAL)
     first = pins["stable"]
     assert first.version == first.sha256[:12]
     assert [c.source for c in changes] == ["stable"]
 
-    same, unchanged = detect.update([source], pins, {}, LIMITS)
+    same, unchanged = detect.update([source], pins, {}, LOCAL)
     assert same == pins
     assert unchanged == []
 
     digest = publish(root, "fixed.zip", b"second release")
-    moved, _ = detect.update([source], pins, {}, LIMITS)
+    moved, _ = detect.update([source], pins, {}, LOCAL)
     assert moved["stable"].sha256 == digest
     assert moved["stable"].url == first.url
+
+
+@pytest.mark.parametrize(
+    ("source", "url", "sha256"),
+    [
+        ("../escape", "https://x/pkg.zip", "a" * 64),
+        ("demo", "https://x/a/..", "a" * 64),
+        ("demo", "https://x/pkg.zip", "../../../../etc"),
+    ],
+    ids=["source_id", "file_name", "digest"],
+)
+def test_a_cache_path_outside_the_cache_is_refused(tmp_path, source, url, sha256):
+    with pytest.raises(fetch.DownloadError):
+        fetch.cache_path(tmp_path, source, Pin("1", url, sha256, 1))
+
+
+def test_a_failed_write_leaves_no_partial_file(tmp_path):
+    taken = tmp_path / "out"
+    (taken / "inside").mkdir(parents=True)
+    with pytest.raises(OSError):
+        fetch.write_atomic(taken, b"data")
+    assert [p.name for p in tmp_path.iterdir()] == ["out"]
+
+
+def test_a_bad_content_length_is_a_download_error():
+    class Bad(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "many")
+            self.end_headers()
+
+        def log_message(self, format, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bad)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/x"
+        with pytest.raises(fetch.DownloadError, match="Content-Length"):
+            fetch.download(url, LOCAL)
+    finally:
+        server.shutdown()
+
+
+def test_a_fixed_url_repins_when_its_detected_version_moves(site):
+    root, base = site
+    old_digest = publish(root, "fixed.zip", b"first")
+    source = Source(
+        "oci", "svg", "o", url=f"{base}/fixed.zip", check={"source": "httpheader"}
+    )
+    old = {"oci": Pin("v1", f"{base}/fixed.zip", old_digest, 5)}
+    same, unchanged = detect.update([source], old, {"oci": {"version": "v1"}}, LOCAL)
+    assert (same, unchanged) == (old, [])
+    digest = publish(root, "fixed.zip", b"second")
+    moved, changes = detect.update([source], old, {"oci": {"version": "v2"}}, LOCAL)
+    assert moved["oci"] == Pin("v2", f"{base}/fixed.zip", digest, 6)
+    assert [(c.old, c.new) for c in changes] == [("v1", "v2")]

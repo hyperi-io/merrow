@@ -15,6 +15,10 @@ destinations:
     # where it loads no icon pack, as GitHub's doesn't, or `none`. A diagram
     # it can't draw is published as images.
     mermaid: no-icons
+    # The Mermaid config the page's renderer draws a fence with, over
+    # render.mermaid_config, so lint lays a fence out as readers see it.
+    # GitHub draws a flowchart with dagre, where merrow's Mermaid uses ELK.
+    fence_config: {layout: dagre}
     images:
       # The `render.themes` it renders to SVG. A `themes` entry beside
       # `images` changes a theme for the destination, such as a dark page of

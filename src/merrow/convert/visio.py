@@ -86,7 +86,7 @@ def _style_kind(name: str) -> str:
 class Stencil:
     """One open `.vssx` package: its style sheets and masters."""
 
-    def __init__(self, data: bytes, max_part: int = opc.MAX_PART_BYTES) -> None:
+    def __init__(self, data: bytes, max_part: int) -> None:
         """Open a stencil from its bytes, reading no part over `max_part` bytes.
 
         Raises:
@@ -103,7 +103,7 @@ class Stencil:
         self.masters: dict[str, tuple[str, str]] = {}
         if "visio/masters/masters.xml" in self.zip.namelist():
             index = "visio/masters/masters.xml"
-            rels = opc.relationships(self.zip, index)
+            rels = opc.relationships(self.zip, index, max_part)
             for master in opc.xml(self.zip, index, max_part).iter(f"{V}Master"):
                 rel = master.find(f"{V}Rel")
                 path = rels.get(rel.get(R_ID, "") if rel is not None else "", "")
@@ -116,7 +116,7 @@ class Stencil:
         name, path = self.masters[master_id]
         root = opc.xml(self.zip, path, self.max_part)
         shapes = root.find(f"{V}Shapes")
-        rels = opc.relationships(self.zip, path)
+        rels = opc.relationships(self.zip, path, self.max_part)
         return (
             name,
             list(shapes.findall(f"{V}Shape")) if shapes is not None else [],
@@ -508,7 +508,7 @@ def stencil_icons(
     padding: float,
     icons: dict[str, object],
     report: Report,
-    max_part: int = opc.MAX_PART_BYTES,
+    max_part: int,
 ) -> None:
     """Add every master in one stencil to `icons`, recording what was dropped."""
     stencil = Stencil(data, max_part)

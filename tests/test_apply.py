@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from typer.testing import CliRunner
@@ -78,18 +79,30 @@ PASTED = """flowchart LR
 """
 
 
-@pytest.mark.parametrize("stale", ["frontmatter", "class_line", "both"])
+@pytest.mark.parametrize(
+    "stale", ["frontmatter", "class_line", "both", "boundary", "missing_class"]
+)
 def test_a_pasted_house_block_is_refreshed_in_place(settings, stale):
     house = profile.load(settings, "house")
     front = house.fronts["flowchart"]
     classes = list(house.class_lines)
+    boundary = house.boundary
     if stale in ("frontmatter", "both"):
         front = front.replace('    nodeBorder: "#334155"\n', "")
     if stale in ("class_line", "both"):
         classes[0] = classes[0].replace("stroke-width:3px", "stroke-width:1px")
-    body = PASTED.format(classes="\n    ".join(classes), boundary=house.boundary)
+    if stale == "boundary":
+        boundary = "fill:none,stroke:#FF0000,stroke-width:1px"
+    if stale == "missing_class":
+        classes.pop()
+    body = PASTED.format(classes="\n    ".join(classes), boundary=boundary)
     source = f"{front}\n{body}"
-    assert front != house.fronts["flowchart"] or classes != list(house.class_lines)
+    stale_parts = (front, classes, boundary)
+    assert stale_parts != (
+        house.fronts["flowchart"],
+        [*house.class_lines],
+        house.boundary,
+    )
     assert apply.managed(source, {}), "a diagram with frontmatter takes the profile"
     out, _, by_ref = applied(settings, source)
     good = PASTED.format(
@@ -103,7 +116,7 @@ def test_a_pasted_house_block_is_refreshed_in_place(settings, stale):
     before = dc.Block("pasted.mmd", source, None, None)
     found = dc.source_problems(before, frozenset(), house, frozenset(by_ref))
     assert found, "lint names the stale block"
-    if stale != "class_line":
+    if stale in ("frontmatter", "both"):
         assert found == [
             "[frontmatter] R9 frontmatter that is not the house block, byte for byte: "
             "`merrow diagram apply` sets it"
@@ -164,9 +177,13 @@ def test_an_object_styled_outside_the_profile_is_refused(settings, tmp_path):
             HAND + "    %% merrow:begin\n    %% merrow:begin\n    %% merrow:end\n",
             "a second `%% merrow:begin`",
         ),
+        (
+            "---\nconfig:\n  theme: base\n" + HAND,
+            "the frontmatter has no closing `---`",
+        ),
         (None, "No such file"),
     ],
-    ids=["no_end", "no_begin", "two_begins", "missing_file"],
+    ids=["no_end", "no_begin", "two_begins", "open_frontmatter", "missing_file"],
 )
 def test_a_bad_file_exits_2_and_no_file_is_written(settings, tmp_path, bad, said):
     good, other = tmp_path / "good.mmd", tmp_path / "bad.mmd"
@@ -178,9 +195,84 @@ def test_a_bad_file_exits_2_and_no_file_is_written(settings, tmp_path, bad, said
         assert isinstance(result.exception, FileNotFoundError), "run() exits 2 on it"
     else:
         assert result.exit_code == 2
-        assert said in " ".join(result.output.split())
+        # Typer boxes the message, and colours it under CI, so both are read past.
+        plain = re.sub(
+            "[\u2500-\u257f]", " ", re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+        )
+        assert said in " ".join(plain.split())
         assert other.read_text(encoding="utf-8") == bad
     assert good.read_text(encoding="utf-8") == HAND, "the good file waits for the bad"
+
+
+OBJECT = """flowchart LR
+    accTitle: L2 Services -- Pipeline
+    accDescr: One object.
+    {line}
+"""
+
+
+@pytest.mark.parametrize(
+    ("line", "drawn", "styled"),
+    [
+        (
+            "bus:::aws-msk",
+            'bus("<b>Amazon MSK</b>"):::aws-msk',
+            "class bus part",
+        ),
+        (
+            "s:::icon-server",
+            's("<b>Server</b>"):::icon-server',
+            "class s part",
+        ),
+        (
+            'd{"Valid?"}:::demo-kafka',
+            'd{"Valid?"}:::demo-kafka',
+            "class d bus",
+        ),
+        (
+            "d:::demo-kafka",
+            'd("<b>Kafka</b>"):::demo-kafka',
+            "class d bus",
+        ),
+    ],
+    ids=["no_class", "generated_no_class", "diamond_label", "bare"],
+)
+def test_an_object_line_takes_a_label_and_a_class(settings, line, drawn, styled):
+    out, house, by_ref = applied(settings, OBJECT.format(line=line))
+    assert f"    {drawn}\n" in out, out
+    assert f"    {styled}\n" in out, out
+    assert applied(settings, out)[0] == out
+    block = dc.Block("object.mmd", out, None, None)
+    assert dc.source_problems(block, frozenset(), house, frozenset(by_ref)) == []
+
+
+@pytest.mark.parametrize(
+    ("page", "changed"),
+    [
+        (f"~~~mermaid\n{HAND}~~~\n", True),
+        (
+            f"- item\n\n  ```mermaid\n  {HAND.replace(chr(10), chr(10) + '  ')}```\n",
+            True,
+        ),
+        (f"````markdown\n```mermaid\n{HAND}```\n````\n", False),
+        (f"```mermaid\n{HAND}", True),
+    ],
+    ids=["tilde", "indented", "nested_in_a_longer_fence", "open_to_the_end"],
+)
+def test_apply_reads_a_fence_as_lint_does(settings, tmp_path, page, changed):
+    path = tmp_path / "page.md"
+    path.write_text(page, encoding="utf-8")
+    blocks, _ = dc.page_blocks(path)
+    assert len(blocks) == int(changed), "lint sees the same fences"
+    old, new = apply.applied(path, *applied(settings, HAND)[1:])
+    assert (new != old) is changed
+    if changed:
+        assert new.count(apply.BEGIN) == 1
+        assert new.endswith("\n")
+        path.write_text(new, encoding="utf-8")
+        [block], _ = dc.page_blocks(path)
+        assert block.source.startswith("---\nconfig:\n"), "the frontmatter is read"
+        assert apply.applied(path, *applied(settings, HAND)[1:])[1] == new
 
 
 def test_two_objects_with_one_class_name_are_refused():

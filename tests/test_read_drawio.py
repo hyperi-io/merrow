@@ -12,6 +12,7 @@ RULES = {
     "optional": "dashed=1",
     "title": "text",
     "skip_labels": ["%[^%]+%"],
+    "page_bytes": 20_000_000,
 }
 
 
@@ -147,7 +148,6 @@ def packed(raw: bytes) -> bytes:
     ],
     ids=["junk", "empty", "other-xml", "bad-base64", "bad-xml", "bomb", "bad-geometry"],
 )
-def test_malformed_input_is_a_value_error(monkeypatch, data, message):
-    monkeypatch.setattr(drawio, "MAX_PAGE_BYTES", 1000)
+def test_malformed_input_is_a_value_error(data, message):
     with pytest.raises(ValueError, match=message):
-        drawio.pages(data, RULES)
+        drawio.pages(data, {**RULES, "page_bytes": 1000})

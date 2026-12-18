@@ -11,7 +11,7 @@ from collections.abc import Iterator, Mapping
 from typing import Any
 
 from merrow.graph import Edge, Graph, Group, Node
-from merrow.read import Drawing
+from merrow.read import Drawing, options
 
 # Each C4 level and the key holding the level below it.
 _CHILDREN = {"softwareSystems": "containers", "containers": "components"}
@@ -57,9 +57,7 @@ def read(data: bytes, rules: Mapping[str, object]) -> Drawing:
     model = workspace.get("model") if isinstance(workspace, dict) else None
     if not isinstance(model, dict):
         raise ValueError("not a Structurizr workspace: no `model` object")
-    optional = {
-        t.strip() for t in str(rules.get("optional_tags", "")).split(",") if t.strip()
-    }
+    optional = options(rules, "optional_tags")
     drawing = Drawing(str(workspace.get("name") or "workspace"), Graph())
     found = [
         *_walk(_list(model.get("people", []), "people"), "people", None),

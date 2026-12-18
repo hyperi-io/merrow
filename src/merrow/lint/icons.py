@@ -1,21 +1,15 @@
 """Every icon a diagram names must exist in a built pack, as an icon or an alias."""
 
-import json
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
+
+from merrow import iconpack
 
 
 def known_keys(packs: Iterable[Path]) -> set[str]:
     """Return every `prefix:name` the Iconify pack files define, aliases included."""
-    keys = set()
-    for pack in packs:
-        data = json.loads(pack.read_text(encoding="utf-8"))
-        if not (isinstance(data, Mapping) and "icons" in data and "prefix" in data):
-            continue
-        for name in [*data["icons"], *data.get("aliases", {})]:
-            keys.add(f"{data['prefix']}:{name}")
-    return keys
+    return {key for pack in iconpack.read_all(packs) for key in pack.keys()}
 
 
 def unresolved(

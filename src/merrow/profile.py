@@ -6,7 +6,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from merrow import config
+from merrow import config, iconpack
 from merrow.lint import findings
 
 # A DTCG alias: a dotted token path in braces. A CSS rule's braces never hold one.
@@ -36,8 +36,8 @@ class Profile:
         default_class: The class of a node with no object.
         max_ranks: The longest chain drawn left to right before pattern B.
         stage_title: A pattern B stage's title, `{n}` its number.
-        limits: `nodes` and `subgraphs` where the profile sets them over the
-            standard's. The page's limits are the destination's.
+        limits: Every `lint.limits` entry, the profile's own `limits` over
+            them. The page's limits are the destination's.
         label_styling: Styling lint fails inside a quoted label.
         caption_styling: Styling lint fails when a caption names it.
         waive: The ids of the lint findings dropped for this profile.
@@ -53,6 +53,9 @@ class Profile:
         stack_after: Stack a boundary diagram whose inside runs past this many
             columns, 0 for never.
         warn: The ids of the lint findings this profile prints but never fails.
+        older_fronts: Earlier frontmatter by family, which lint still passes
+            and apply replaces.
+        limits_set: The limits the profile sets itself, which a finding names.
     """
 
     name: str
@@ -65,7 +68,7 @@ class Profile:
     default_class: str
     max_ranks: int
     stage_title: str
-    limits: Mapping[str, int]
+    limits: Mapping[str, float]
     label_styling: re.Pattern[str]
     caption_styling: re.Pattern[str]
     icon_node: str | None = None
@@ -78,6 +81,19 @@ class Profile:
     row_groups: bool = False
     stack_after: int = 0
     warn: frozenset[str] = frozenset()
+    older_fronts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    limits_set: frozenset[str] = frozenset()
+
+    def takes(self, front: str | None) -> bool:
+        """Return whether `front` is one of this profile's frontmatters, current or older."""
+        older = (text for texts in self.older_fronts.values() for text in texts)
+        return front in self.fronts.values() or front in older
+
+    def front_passes(self, front: str, family: str) -> bool:
+        """Return whether `front` is the profile's `family` frontmatter, current or older."""
+        return front == self.fronts[family] or front in self.older_fronts.get(
+            family, ()
+        )
 
     @property
     def classes(self) -> frozenset[str]:
@@ -185,18 +201,13 @@ def _icon_facts(settings: Any, packs: Sequence[str]) -> dict[str, tuple[int, str
             raise FileNotFoundError(
                 f"{missing} is missing: run `merrow pack build` for it"
             )
-        pack = json.loads(path.read_text(encoding="utf-8"))
-        if "icons" not in pack:
+        pack = iconpack.read(path)
+        if pack is None:
             continue
-        default = pack.get("height", 16)
-        facts = {}
-        for key, icon in pack["icons"].items():
-            colour = _FILL.search(icon["body"])
-            facts[key] = (int(icon.get("height", default)), colour[1] if colour else "")
-        for alias, target in (pack.get("aliases") or {}).items():
-            if target.get("parent") in facts:
-                facts[alias] = facts[target["parent"]]
-        found |= {f"{pack['prefix']}:{key}": fact for key, fact in facts.items()}
+        for key in pack.keys():
+            box = pack.box(str(pack.resolve(key.partition(":")[2])))
+            colour = _FILL.search(box["body"])
+            found[key] = (int(box["height"]), colour[1] if colour else "")
     return found
 
 
@@ -243,6 +254,20 @@ def _group_boundaries(
     return found
 
 
+def _older(
+    fronts: Mapping[str, str], entry: Mapping[str, Any]
+) -> dict[str, tuple[str, ...]]:
+    """Return each earlier frontmatter: the current one less the lines `older_fronts` lists."""
+    found = {}
+    for family, dropped in (entry.get("older_fronts") or {}).items():
+        current = fronts[family].splitlines()
+        found[family] = tuple(
+            "\n".join(line for line in current if line.strip() not in set(lines))
+            for lines in dropped
+        )
+    return found
+
+
 def _properties(
     fields: Mapping[str, Any], order: Sequence[str], scope: Mapping[str, str]
 ) -> str:
@@ -286,24 +311,22 @@ def extended(
     return _merge(extended(entries, parent, kind, (*seen, name)), found)
 
 
-# The limits a profile may set. A page's width and height are a destination's.
-_LIMITS = ("nodes", "subgraphs")
-
-
-def _limits(name: str, limits: Mapping[str, Any]) -> dict[str, int]:
-    """Return a profile's limits as numbers.
+def _limits(
+    name: str, standard: Mapping[str, Any], limits: Mapping[str, Any]
+) -> dict[str, float]:
+    """Return the diagram limits: the standard's under `lint.limits`, the profile's over them.
 
     Raises:
-        ProfileError: It sets a limit that isn't a profile's.
+        ProfileError: It sets a limit the standard doesn't, such as a page's.
     """
     for key in limits:
-        if key not in _LIMITS:
+        if key not in standard:
             raise ProfileError(
                 f"profile {name} sets limits.{key}: a profile's limits are "
-                f"{' and '.join(_LIMITS)}, and a page's go in "
+                f"{', '.join(standard)}, and a page's go in "
                 f"destinations.<name>.limits.{key}"
             )
-    return {key: int(value) for key, value in limits.items()}
+    return {key: float(value) for key, value in {**standard, **limits}.items()}
 
 
 def _finding_ids(name: str, lint: Mapping[str, Any], key: str) -> frozenset[str]:
@@ -437,9 +460,10 @@ def load(
         settings, [packs] if isinstance(packs, str) and packs != "all" else packs
     )
     fills = frozenset(fill for _, fill in facts.values())
+    fronts = {family: _expand(text, scope) for family, text in entry["front"].items()}
     return Profile(
         name,
-        {family: _expand(text, scope) for family, text in entry["front"].items()},
+        fronts,
         tuple(class_lines),
         _properties(entry["boundary"], order, scope),
         dict(entry["node_label"]),
@@ -451,7 +475,7 @@ def load(
         str(entry["default_class"]),
         int(entry["layout"]["max_ranks"]),
         str(entry["layout"]["stage_title"]),
-        _limits(name, entry.get("limits") or {}),
+        _limits(name, settings.get("lint")["limits"], entry.get("limits") or {}),
         re.compile(str(entry["lint"]["label_styling"])),
         re.compile(str(entry["lint"]["caption_styling"])),
         _partial(str(entry["icon_node"]), scope) if entry.get("icon_node") else None,
@@ -466,4 +490,31 @@ def load(
         bool(entry["layout"].get("row_groups")),
         int(entry["layout"].get("stack_after", 0)),
         warn=_finding_ids(name, entry["lint"], "warn"),
+        older_fronts=_older(fronts, entry),
+        limits_set=frozenset(entry.get("limits") or ()),
     )
+
+
+def owner(
+    settings: Any,
+    front: str | None,
+    default: Profile,
+    loaded: dict[str, Profile | None],
+) -> Profile:
+    """Return the profile whose frontmatter `front` is, current or older, else `default`.
+
+    A profile that can't load here, such as one whose pack isn't built, is
+    skipped. `loaded` caches each profile by name across a run.
+    """
+    if front is None or default.takes(front):
+        return default
+    for name in settings.get("profiles") or {}:
+        if name not in loaded:
+            try:
+                loaded[name] = load(settings, name)
+            except ProfileError, FileNotFoundError:
+                loaded[name] = None
+        candidate = loaded[name]
+        if candidate and candidate.takes(front):
+            return candidate
+    return default

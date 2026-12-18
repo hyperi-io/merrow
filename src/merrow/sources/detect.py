@@ -95,8 +95,10 @@ def detect(
         )
         # nvchecker's run loop lives only in its CLI, and it configures structlog
         # globally, so it runs in its own process from this same interpreter.
+        # -I keeps the working directory off its import path.
         argv = [
             sys.executable,
+            "-I",
             "-m",
             "nvchecker",
             "-c",
@@ -159,7 +161,12 @@ def update(
         detected = {} if by_content else found[source.id]
         try:
             url = resolve_url(source, detected)
-            if not by_content and old and old.url == url:
+            # A fixed URL, such as an httpheader source's, moves only its version.
+            if (
+                not by_content
+                and old
+                and (old.url, old.version) == (url, detected["version"])
+            ):
                 continue
             data = download(url, limits)
         except Exception as error:  # noqa: BLE001 -- reported per source, never stops the rest

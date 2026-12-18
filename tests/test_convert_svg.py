@@ -458,3 +458,13 @@ def test_a_bad_icon_is_reported_and_the_pack_goes_on(bad):
     assert isinstance(built["icons"], dict)
     assert list(built["icons"]) == ["ok"]
     assert [f.split(":")[0] for f in report.failed] == ["bad.svg"]
+
+
+def test_a_link_in_a_directory_download_is_never_followed(tmp_path):
+    outside = tmp_path / "secret.svg"
+    outside.write_bytes(ICON)
+    root = tmp_path / "download"
+    root.mkdir()
+    (root / "real.svg").write_bytes(ICON)
+    (root / "linked.svg").symlink_to(outside)
+    assert [member.path for member in members(root)] == ["real.svg"]

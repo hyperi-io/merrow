@@ -35,7 +35,7 @@ flowchart LR
       end
     end
   end
-  client -->|"1"| r53
+  client -->|1| r53
   r53 --> waf
   waf --> cf
   cf --> s3

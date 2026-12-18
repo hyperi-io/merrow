@@ -83,7 +83,7 @@ def _needs(extra: str, command: str) -> None:
         except ModuleNotFoundError:
             print(
                 f"merrow: {command} needs merrow[{extra}]: "
-                "uv tool install --python 3.14 'merrow[all]'",
+                "uv tool install --python 3.15 'merrow[all]'",
                 file=sys.stderr,
             )
             raise Exit(2) from None
@@ -185,7 +185,12 @@ def pack_build(
         source = sources[source_id]
         download = from_path or _fetch_locked(settings, source_id, limits)
         built = CONVERTERS[source.format](download, source, limits)
-        out = config.packs_dir(settings) / built.name
+        packs = config.packs_dir(settings)
+        out = packs / built.name
+        if out.parent.resolve() != packs.resolve():
+            raise MerrowError(
+                f"source {source_id!r} builds {built.name}, outside {packs}"
+            )
         data = json.dumps(built.data, separators=(",", ":")).encode("utf-8")
         write_atomic(out, data)
         report = {"pack": str(out), "bytes": out.stat().st_size, **built.report}
@@ -256,25 +261,29 @@ def diagram_render(
 ) -> None:
     """Render each diagram once per theme of the destination. Prints one JSON line per SVG.
 
-    A diagram the profile manages takes that theme's look first, so a dark
-    render isn't the light frontmatter on a dark page.
+    A diagram a profile manages takes that profile's look in each theme first,
+    so a dark render isn't the light frontmatter on a dark page. Its profile is
+    the one whose frontmatter it carries, else the configured one.
+
+    Raises:
+        BadParameter: Two diagrams write one name, or a diagram can't take its profile.
     """
     _needs("render", "diagram render")
-    _one_output_each(files)
     settings = config.load()
     pages = destination.load(settings, where or None).themes
-    items = [diagram for path in files for diagram in render.diagrams(path)]
+    found = [(path, item) for path in files for item in render.diagrams(path)]
+    _one_name_each([(path, item.name) for path, item in found])
     by_ref = objects.by_class_name(objects.library(settings))
-    for theme in pages:
-        shown = profile.load(settings, None, theme, pages)
-        themed = [
-            render.Diagram(d.name, apply.apply(d.source, shown, by_ref))
-            if apply.managed(d.source, by_ref)
-            else d
-            for d in items
-        ]
-        for written in render.render(themed, out_dir, settings, [theme], pages):
-            print(json.dumps(written))
+    looks = apply.Looks(settings, pages, by_ref, profile.load(settings))
+    items = []
+    for path, item in found:
+        try:
+            themed = looks.themed(item.source)
+        except ValueError as error:
+            raise BadParameter(f"{path} ({item.name}): {error}") from error
+        items.append(render.Diagram(item.name, item.source, themed))
+    for written in render.render(items, out_dir, settings, None, pages):
+        print(json.dumps(written))
 
 
 type Loaded = dict[tuple[str | None, str | None], profile.Profile]
@@ -285,13 +294,15 @@ def _written(
     settings: Any,
     name: str,
     loaded: Loaded,
+    library: Mapping[str, objects.L1Object],
     theme: str | None = None,
     pages: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[str, profile.Profile]:
     """Return a diagram file as Mermaid and the profile it's drawn in.
 
     The profile is `name`, else the file's own, else the configured one, and
-    `loaded` caches each by name and theme. `pages` is a destination's themes.
+    `loaded` caches each by name and theme. `library` is the object library,
+    which the file's own objects add to. `pages` is a destination's themes.
 
     Raises:
         ValueError: The file isn't YAML or JSON, or its graph or objects can't be drawn.
@@ -302,12 +313,14 @@ def _written(
         loaded[key] = profile.load(settings, key[0], theme, pages)
     shown = loaded[key]
     graph = spec.graph(found, patterns.library(settings))
-    library = objects.library(settings)
-    library |= {
-        key: objects.entry(key, fields) for key, fields in found.objects.items()
-    }
+    own = {key: objects.entry(key, fields) for key, fields in found.objects.items()}
     source = write.diagram(
-        graph, shown, library, found.title, found.description, found.direction
+        graph,
+        shown,
+        {**library, **own},
+        found.title,
+        found.description,
+        found.direction,
     )
     return source, shown
 
@@ -327,11 +340,12 @@ def graph_validate(
     """Check each file draws and passes lint's source pass. Exits 1 on any problem."""
     settings = config.load()
     loaded: Loaded = {}
-    names = frozenset(objects.by_class_name(objects.library(settings)))
+    library = objects.library(settings)
+    names = frozenset(objects.by_class_name(library))
     report = {}
     for path in files:
         try:
-            source, shown = _written(path, settings, name, loaded)
+            source, shown = _written(path, settings, name, loaded, library)
         except ValueError as error:
             report[str(path)] = [str(error)]
             continue
@@ -369,11 +383,20 @@ def _one_output_each(files: list[Path]) -> None:
     Raises:
         BadParameter: Two files share a stem.
     """
+    _one_name_each([(path, path.stem) for path in files])
+
+
+def _one_name_each(named: list[tuple[Path, str]]) -> None:
+    """Refuse two diagrams that would write the same output name.
+
+    Raises:
+        BadParameter: Two diagrams share a name.
+    """
     seen: dict[str, Path] = {}
-    for path in files:
-        if path.stem in seen:
-            raise BadParameter(f"{seen[path.stem]} and {path} both write {path.stem}")
-        seen[path.stem] = path
+    for path, name in named:
+        if name in seen:
+            raise BadParameter(f"{seen[name]} and {path} both write {name}")
+        seen[name] = path
 
 
 @graph_app.command("write")
@@ -387,9 +410,10 @@ def graph_write(
     settings = config.load()
     out_dir.mkdir(parents=True, exist_ok=True)
     loaded: Loaded = {}
+    library = objects.library(settings)
     for path in files:
         try:
-            source = _written(path, settings, name, loaded)[0]
+            source = _written(path, settings, name, loaded, library)[0]
         except ValueError as error:
             raise BadParameter(f"{path}: {error}") from error
         target = out_dir / f"{path.stem}.mmd"
@@ -425,26 +449,37 @@ def graph_render(
     themes = list(pages)
     icon_refs = [re.compile(p) for p in settings.get("lint")["icon_refs"]]
     loaded: Loaded = {}
+    library = objects.library(settings)
+    items: list[render.Diagram] = []
+    blocks: list[dict[str, str]] = []
     for path in files:
         try:
             sources: dict[str | None, str] = {
-                None: _written(path, settings, name, loaded)[0]
+                None: _written(path, settings, name, loaded, library)[0]
             }
             for theme in themes:
-                sources[theme] = _written(path, settings, name, loaded, theme, pages)[0]
+                sources[theme] = _written(
+                    path, settings, name, loaded, library, theme, pages
+                )[0]
         except ValueError as error:
             raise BadParameter(f"{path}: {error}") from error
         (out_dir / f"{path.stem}.mmd").write_text(
             sources[None], encoding="utf-8", newline="\n"
         )
-        for theme in themes:
-            item = render.Diagram(path.stem, sources[theme])
-            for written in render.render([item], out_dir, settings, [theme], pages):
-                print(json.dumps(written))
+        themed = {theme: sources[theme] for theme in themes}
+        items.append(render.Diagram(path.stem, sources[None], themed))
         if page:
             has_icon = any(found.search(sources[None]) for found in icon_refs)
-            block = target.page_block(path.stem, sources[None], has_icon)
-            print(json.dumps({"diagram": path.stem, "page": block}))
+            blocks.append(
+                {
+                    "diagram": path.stem,
+                    "page": target.page_block(path.stem, sources[None], has_icon),
+                }
+            )
+    for written in render.render(items, out_dir, settings, None, pages):
+        print(json.dumps(written))
+    for block in blocks:
+        print(json.dumps(block))
 
 
 @source_app.command("list")
@@ -513,11 +548,19 @@ def diagram_lint(
     where: str = Option(
         "", "--destination", help="Destination, default the configured one"
     ),
+    png: Path | None = Option(
+        None, "--png", help="Save a screenshot of each diagram in each theme here"
+    ),
+    mermaid: Path | None = Option(
+        None, "--mermaid", help="A local mermaid.min.js, default the pinned release"
+    ),
 ) -> None:
     """Check diagrams against the standard and the built packs. Exits 1 on any failure."""
     if not no_render:
         _needs("render", "diagram lint (--no-render needs no extra)")
     argv = [str(path) for path in files]
+    argv += ["--png", str(png)] if png else []
+    argv += ["--mermaid", str(mermaid)] if mermaid else []
     argv += ["--profile", name] if name else []
     argv += ["--destination", where] if where else []
     argv += ["--no-render"] if no_render else []
@@ -528,9 +571,9 @@ def diagram_lint(
 
 
 def run() -> None:
-    """Run the CLI, printing a bad file, profile, render, browser or download as one line."""
+    """Run the CLI, printing a bad file, config, profile, render, browser or download as one line."""
     try:
         app()
-    except (OSError, profile.ProfileError, MerrowError) as error:
+    except (OSError, ValueError, LookupError, MerrowError) as error:
         print(f"merrow: {error}", file=sys.stderr)
         sys.exit(2)

@@ -63,11 +63,11 @@ flowchart LR
   subgraph taskmanagers["TaskManagers"]
     slots@{ icon: "starter:server", label: "Task slots<br/>one thread per task", pos: "b", h: 32 }
   end
-  client -->|"job"| dispatcher
+  client -->|job| dispatcher
   dispatcher --> jobmaster
-  jobmanager -->|"tasks"| taskmanagers
-  source -->|"events"| taskmanagers
-  taskmanagers -->|"rows"| sink
+  jobmanager -->|tasks| taskmanagers
+  source -->|events| taskmanagers
+  taskmanagers -->|rows| sink
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A

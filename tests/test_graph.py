@@ -1,6 +1,6 @@
 import pytest
 
-from merrow import write
+from merrow import config, profile, write
 from merrow.graph import Edge, Graph, Group, Node
 
 
@@ -35,9 +35,9 @@ def test_writer_nests_groups_quotes_labels_and_keeps_optional_paths_dotted():
     assert 'topic["Topic #quot;raw#quot;"]' in text
     assert 'rx["Receiver<br/>takes events"]' in text
     assert "n_end[" in text, "a reserved word never becomes an id"
-    assert 'bus -->|"batches"| out' in text
+    assert "bus -->|batches| out" in text
     assert "bus -.-> opt" in text
-    assert 'opt -.->|"enriched"| out' in text
+    assert "opt -.->|enriched| out" in text
 
 
 @pytest.mark.parametrize(
@@ -76,20 +76,6 @@ def test_mermaid_ids_are_stable_and_unique():
     assert write.mermaid_id("a b", taken) == "a_b_2"
     assert write.mermaid_id("a-b", taken) == "a_b"
     assert write.mermaid_id("3tier", taken) == "n_3tier"
-
-
-def test_score_counts_what_a_reader_recovered():
-    found = pipeline()
-    expected = {
-        "nodes": ["Receiver", "Loader", "Missing"],
-        "edges": [["Ingest", "Bus"], ["Bus", "Nowhere"]],
-        "contains": [["Ingest", "Receiver"], ["Pipeline", "Bus"]],
-    }
-    assert write.score(found, expected) == {
-        "nodes": 2 / 3,
-        "edges": 0.5,
-        "contains": 1.0,
-    }
 
 
 @pytest.mark.parametrize(
@@ -134,3 +120,34 @@ def test_a_group_of_unlinked_members_is_drawn_as_a_row(graph, expected):
     )
     assert ("a ~~~ b" in text) is bool(expected)
     assert ("direction LR" in text) is bool(expected)
+
+
+@pytest.mark.parametrize(
+    ("title", "description", "label", "edge", "absent"),
+    [
+        ("L2 Services -- X\n  a --> evil", "D.", "A", "e", "\n  a --> evil"),
+        ("L2 Services -- X", "D.\nstyle a fill:#f00", "A", "e", "\nstyle a"),
+        ("L2 Services -- X", "D.", "A<img src=x onerror=alert(1)>", "e", "<img"),
+        ("L2 Services -- X", "D.", 'A"]\n  b --> evil["', "e", "\n  b --> evil"),
+        ("L2 Services -- X", "D.", "A", 'e| --> evil["y', "| --> evil"),
+        ("L2 Services -- X", "D.", "A", "e (json)", "(json)"),
+    ],
+    ids=[
+        "title_line",
+        "description_line",
+        "html_label",
+        "label_line",
+        "pipe",
+        "parens",
+    ],
+)
+def test_written_text_never_becomes_mermaid(title, description, label, edge, absent):
+    house = profile.load(config.load(), "house")
+    graph = Graph(
+        nodes=[Node("a", label), Node("b", "B")], edges=[Edge("a", "b", edge)]
+    )
+    text = write.diagram(graph, house, {}, title, description)
+    assert absent not in text
+    body = text.split("\n---\n", 1)[1]
+    statements = [ln for ln in body.splitlines() if not ln.strip().startswith("acc")]
+    assert len([line for line in statements if "-->" in line]) == 1

@@ -79,6 +79,13 @@ profiles:
     default_shape: rounded
     # The class of a node with no object, so no box falls back to Mermaid's own fill.
     default_class: part
+    # Earlier house blocks lint still passes and apply replaces, each the
+    # current block less these lines.
+    older_fronts:
+      flowchart:
+        - - "nodePlacementStrategy: BRANDES_KOEPF"
+          - "nodePlacementAlignment: BALANCED"
+          - "span.edgeLabel:empty{display:none}"
     front:
       # Mermaid lays a flowchart out with ELK. modelOrder breaks a cycle in the
       # written order, and balanced Brandes-Koepf placement centres each box on
@@ -189,8 +196,8 @@ profiles:
     # After render: each group's icon flush top-left, its title beside it.
     group_icons: true
     # A deployment diagram lists more boxes and groups than the standard
-    # allows, and an icon node is small.
-    limits: {nodes: 30, subgraphs: 8}
+    # allows, nests cloud, region, VPC and subnet, and an icon node is small.
+    limits: {nodes: 30, subgraphs: 8, depth: 4}
     lint:
       <<: *lint
       # AWS deployment diagrams run arrows every way, as AWS's own deck does.

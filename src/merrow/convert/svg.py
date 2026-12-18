@@ -16,57 +16,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-from merrow import archive, naming
+from merrow import archive, naming, sanitise
 from merrow.model import Built, Limits, Source, tally
+from merrow.sanitise import SVG, XLINK
 
-SVG = "http://www.w3.org/2000/svg"
-XLINK = "http://www.w3.org/1999/xlink"
-ET.register_namespace("", SVG)
-ET.register_namespace("xlink", XLINK)
-# Render pastes group icons into the page without Mermaid's sanitiser, so only these
-# elements and attributes survive `clean`. Anything else is dropped with its subtree.
-_ELEMENTS = frozenset(
-    "svg g defs symbol use switch path rect circle ellipse line polyline polygon "
-    "text tspan textPath image linearGradient radialGradient stop pattern clipPath "
-    "mask marker filter feBlend feColorMatrix feComponentTransfer feComposite "
-    "feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight "
-    "feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feMerge "
-    "feMergeNode feMorphology feOffset fePointLight feSpecularLighting "
-    "feSpotLight feTile feTurbulence".split()
-)
-_ATTRIBUTES = frozenset(
-    "id style transform d x y x1 x2 y1 y2 cx cy r rx ry fx fy fr width height points "
-    "viewBox preserveAspectRatio offset gradientUnits gradientTransform spreadMethod "
-    "patternUnits patternContentUnits patternTransform clipPathUnits maskUnits "
-    "maskContentUnits filterUnits primitiveUnits markerUnits markerWidth "
-    "markerHeight refX refY orient dx dy rotate textLength lengthAdjust startOffset "
-    "fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap "
-    "stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset opacity "
-    "color clip-path clip-rule mask filter marker-start marker-mid marker-end display "
-    "visibility overflow stop-color stop-opacity flood-color flood-opacity "
-    "lighting-color font-family font-size font-style font-weight font-variant "
-    "font-stretch text-anchor text-decoration letter-spacing word-spacing "
-    "dominant-baseline alignment-baseline baseline-shift writing-mode direction "
-    "mix-blend-mode isolation shape-rendering text-rendering image-rendering "
-    "color-interpolation color-interpolation-filters vector-effect paint-order "
-    "in in2 result mode operator type values k1 k2 k3 k4 stdDeviation tableValues "
-    "slope intercept amplitude exponent order kernelMatrix divisor bias targetX "
-    "targetY edgeMode scale xChannelSelector yChannelSelector baseFrequency "
-    "numOctaves seed stitchTiles radius surfaceScale diffuseConstant "
-    "specularConstant specularExponent azimuth elevation z pointsAtX pointsAtY "
-    "pointsAtZ limitingConeAngle href font line-height text-align text-indent "
-    "text-transform text-decoration-line text-decoration-style "
-    "text-decoration-color marker pointer-events white-space enable-background".split()
-)
-# Elements that run script, retarget an attribute to one or load a resource, which `clean` reports.
-_ACTIVE_TAGS = frozenset(
-    "script foreignObject set animate animateMotion animateTransform "
-    "img iframe embed object audio video".split()
-)
-# A link may point at an id in the icon, or inline a raster the browser can show.
-_SAFE_HREF = re.compile(r"#|data:image/(png|jpeg|gif|webp|bmp);base64,")
-_URL = re.compile(r"url\(\s*['\"]?\s*([^)'\"\s]*)", re.IGNORECASE)
-_DANGEROUS = re.compile(r"javascript:|expression\(|@import|\\", re.IGNORECASE)
 # What a root <svg> sets for every shape in it, kept on a wrapping <g>.
 _INHERITED = {
     "fill",
@@ -115,77 +68,6 @@ def _css_rules(text: str) -> tuple[dict[str, dict[str, str]], bool]:
     return rules, complex_selector
 
 
-def _local_name(tag: object) -> tuple[str, str]:
-    """Return an element tag's namespace and local name."""
-    if not isinstance(tag, str):
-        return "", ""
-    if tag.startswith("{"):
-        namespace, _, local = tag[1:].partition("}")
-        return namespace, local
-    return "", tag
-
-
-def _safe_value(value: str) -> bool:
-    """Return whether a value refers to nothing off the icon and holds no script."""
-    return not _DANGEROUS.search(value) and all(
-        ref.startswith("#") for ref in _URL.findall(value)
-    )
-
-
-def _style_attribute(value: str) -> tuple[str, bool]:
-    """Return a `style` value cut to its allowlisted, safe declarations, and whether it held an unsafe one."""
-    kept, unsafe = [], False
-    for declaration in value.split(";"):
-        prop, _, text = declaration.partition(":")
-        prop = prop.strip().lower()
-        if prop.startswith("on") or not _safe_value(text):
-            unsafe = True
-        elif prop in _ATTRIBUTES - {"style", "id", "href"}:
-            kept.append(f"{prop}:{text.strip()}")
-    return ";".join(kept), unsafe
-
-
-def _sanitise(root: ET.Element, css: Mapping[str, Mapping[str, str]]) -> bool:
-    """Cut `root` to allowlisted elements and attributes, inlining `css` class rules.
-
-    Returns whether anything that runs script or reaches off the icon was dropped.
-    """
-    unsafe = False
-    for parent in list(root.iter()):
-        for child in list(parent):
-            namespace, local = _local_name(child.tag)
-            if local == "a":
-                child.tag, local = f"{{{SVG}}}g" if namespace else "g", "g"
-            if namespace not in ("", SVG) or local not in _ELEMENTS:
-                unsafe = unsafe or local in _ACTIVE_TAGS
-                parent.remove(child)
-    for element in root.iter():
-        # Inlined first, so a CSS declaration passes the same checks as an attribute.
-        for name in (element.attrib.pop("class", None) or "").split():
-            for prop, value in css.get(name, {}).items():
-                element.set(prop, value)
-        image = _local_name(element.tag)[1] == "image"
-        for attribute, value in list(element.attrib.items()):
-            namespace, local = _local_name(attribute)
-            keep = local in _ATTRIBUTES and namespace in ("", XLINK)
-            keep = keep and (local == "href" or not namespace)
-            if local == "style" and keep:
-                value, bad = _style_attribute(value)
-                element.set(attribute, value)
-                keep = keep and bool(value)
-            elif local == "href":
-                link = value.strip()
-                bad = not (_SAFE_HREF.match(link) and (image or link.startswith("#")))
-                keep = keep and not bad
-            else:
-                bad = local.lower().startswith(("on", "src")) or not _safe_value(value)
-                keep = keep and not bad
-            unsafe = unsafe or bad
-            if not keep:
-                del element.attrib[attribute]
-    return unsafe
-
-
 def clean(
     svg: bytes, key: str, fill: str | None = None
 ) -> tuple[dict[str, object], list[str]]:
@@ -207,7 +89,7 @@ def clean(
         if complex_selector:
             notes.append("complex-css")
 
-    unsafe = _sanitise(root, css)
+    unsafe = sanitise.sanitise(root, css)
     if unsafe:
         notes.append("script-dropped")
 

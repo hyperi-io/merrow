@@ -81,13 +81,22 @@ def test_a_single_pdf_download_builds_a_pack(tmp_path, limits):
     assert icon["body"].startswith('<g transform="translate(0 24) scale(2.4)">')
 
 
+def _pageless() -> bytes:
+    """A PDF with no page at all."""
+    out = io.BytesIO()
+    pdfium.PdfDocument.new().save(out)
+    return out.getvalue()
+
+
 @pytest.mark.parametrize(
     ("made", "message"),
     [
         (lambda: made_pdf(False, box=(0, 0, 0, 0)), "no area"),
         (lambda: b"", "not a readable PDF"),
+        # PDFium opens no PDF without a page.
+        (lambda: _pageless(), "not a readable PDF"),
     ],
-    ids=["zero-area", "empty"],
+    ids=["zero-area", "empty", "no-page"],
 )
 def test_a_pdf_that_cannot_be_an_icon_is_refused(made, message):
     with pytest.raises(ValueError, match=message):

@@ -486,14 +486,14 @@ merrow diagram lint docs/page.md
 | Pass | Reads | Reports |
 |---|---|---|
 | Source | The Mermaid text and the page lines around it | Type and direction, `accTitle` and `accDescr`, intro sentence and caption, class lines against "Colour", banned syntax, a fence the destination's renderer can't draw, text diagrams (box borders or arrow chains) in `text` and untagged fences |
-| Render | The laid-out SVG | Size and proportion for every type. For flowcharts: node, subgraph and arrow counts, crossed lines, lines through boxes, overlapping labels, skip arrows, arrows against the flow, boxes with no arrow, no `~~~` link and no subgraph, labels that wrap past 2 lines or break a name mid-word, the alignment rules A1 to A6, and a mark drawn clear of the drawing or a blank arrow label painted at the top-left. State diagrams get the same line checks except the back-arrow limit, because a state machine loops. Sequence diagrams: an autonumber badge on a label or another badge |
+| Render | The laid-out SVG | Size and proportion for every type. For flowcharts: node, subgraph and arrow counts, crossed lines, lines through boxes, overlapping labels, skip arrows, arrows against the flow, boxes with no arrow, no `~~~` link and no subgraph, labels that wrap past 2 lines or break a name mid-word, the alignment rules A1 to A6, an arrow end touching neither a box nor a subgraph border, and a mark drawn clear of the drawing or a blank arrow label painted at the top-left. State diagrams get the same line checks except the back-arrow limit, because a state machine loops. Sequence diagrams: an autonumber badge on a label or another badge |
 
 - A page has every `mermaid` fence checked. A `.mmd` file is one diagram with no wrapper.
 - Sequence, state, ER and class diagrams get the source pass and the size checks. Their lines are not measured.
 - `merrow graph render` writes a light and a dark SVG of each diagram to look at. `--no-render` runs the source pass alone, on a host with no Chrome.
 - Each finding opens with its id in brackets, such as `[skip-arrow]`. A profile drops a finding for its diagrams by listing the id under `lint.waive`, and prints it as `warn` without failing the diagram by listing it under `lint.warn`. The house profile warns on A1 to A5. A finding on the page, such as `[figure-numbers]`, belongs to no profile, so no profile waives it or warns on it.
 - Each verdict line gives a diagram's size and counts, and the last line names the Mermaid release they were laid out with. Layout differs between Mermaid releases, so merrow pins the release in its npm lock file.
-- It does not see lines that run on top of each other, contrast, or whether a node exists in the code. Those stay with the reviewer.
+- It does not see contrast, or whether a node exists in the code. It sees lines that run on top of each other only when they read as an arrow the diagram doesn't have (A6). Those stay with the reviewer.
 
 ## Review checklist
 

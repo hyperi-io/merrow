@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from merrow.convert import opc
 from merrow.convert.visio import R_ID, Stencil, V, num, own_cell
 from merrow.graph import Box, Edge, Graph, Group, Node, nest_by_bounds
-from merrow.read import Drawing, skipper
+from merrow.read import Drawing, options, skipper
 
 
 def _cell(shape: ET.Element, master: ET.Element | None, name: str) -> float:
@@ -49,19 +49,20 @@ def pages(data: bytes, rules: Mapping[str, object]) -> list[Drawing]:
         ValueError: The bytes are not a Visio package (not a zip, no
             `visio/document.xml`, a part that is not XML) or a part is over the size cap.
     """
+    part_bytes = int(str(rules["part_bytes"]))
     with opc.bad_package("Visio"):
-        stencil = Stencil(data)
+        stencil = Stencil(data, part_bytes)
         index = "visio/pages/pages.xml"
         if index not in stencil.zip.namelist():
             return []
-        rels = opc.relationships(stencil.zip, index)
+        rels = opc.relationships(stencil.zip, index, part_bytes)
         found = []
-        for page in opc.xml(stencil.zip, index).iter(f"{V}Page"):
+        for page in opc.xml(stencil.zip, index, part_bytes).iter(f"{V}Page"):
             rel = page.find(f"{V}Rel")
             part = rels.get(rel.get(R_ID, "") if rel is not None else "", "")
             if part:
                 name = page.get("NameU") or page.get("Name") or part
-                root = opc.xml(stencil.zip, part)
+                root = opc.xml(stencil.zip, part, part_bytes)
                 found.append(_page(name, stencil, root, rules))
         return found
 
@@ -75,9 +76,7 @@ def _page(
         str(rules.get("connector_masters", "(?!)")), re.IGNORECASE
     )
     tolerance = float(str(rules.get("snap_in", 0)))
-    optional_patterns = {
-        int(p) for p in str(rules.get("optional_patterns", "")).split(",") if p.strip()
-    }
+    optional_patterns = {int(p) for p in options(rules, "optional_patterns")}
     shapes_root = root.find(f"{V}Shapes")
     shapes = shapes_root.findall(f"{V}Shape") if shapes_root is not None else []
 

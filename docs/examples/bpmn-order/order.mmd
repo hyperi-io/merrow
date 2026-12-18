@@ -58,8 +58,8 @@ flowchart LR
   archive("<b>Archive invoice</b><br/><span>external task: invoiceArchiver</span>")
   archived(["<b>End</b>"])
   received --> invoicing
-  invoicing -->|"completed"| done
-  invoicing -.->|"Archive invoice?"| archive
+  invoicing -->|completed| done
+  invoicing -.->|Archive invoice?| archive
   archive --> archived
   class received,done,archived control
   class invoicing,archive part

@@ -43,8 +43,32 @@ def mermaid_id(raw: str, taken: dict[str, str]) -> str:
     return candidate
 
 
+# Mermaid's entity codes for what would end a label or run as HTML in one. `#`
+# goes first, so a `#` in the text never reads as the start of a code.
+_ENTITIES = (("#", "#35;"), ('"', "#quot;"), ("<", "#lt;"), (">", "#gt;"))
+# A pipe label takes no quotes, so what would end one goes in as a code too.
+_PIPE_ENTITIES = (("|", "#124;"), ("(", "#40;"), (")", "#41;"))
+
+
+def _one_line(text: str) -> str:
+    """Return `text` on one line: a newline in a label or title would start a Mermaid statement."""
+    return " ".join(text.split())
+
+
 def _quoted(text: str) -> str:
-    return text.replace('"', "#quot;")
+    """Return label text safe inside a quoted label: one line, no quote, no HTML."""
+    text = _one_line(text)
+    for char, code in _ENTITIES:
+        text = text.replace(char, code)
+    return text
+
+
+def _piped(text: str) -> str:
+    """Return arrow label text safe between pipes, which take no quotes."""
+    text = _quoted(text)
+    for char, code in _PIPE_ENTITIES:
+        text = text.replace(char, code)
+    return text
 
 
 def _label(node: Node) -> str:
@@ -102,10 +126,10 @@ def flowchart(
     emit(None, "  ")
     for edge in graph.edges:
         source, target = mermaid_id(edge.source, ids), mermaid_id(edge.target, ids)
-        arrow = "-.->" if edge.optional else "-->"
+        line = "-.-" if edge.optional else "--"
+        arrow = f"{line}>" if edge.directed else f"{line}-"
         if edge.label:
-            text = _quoted(edge.label).replace("|", "/")
-            lines.append(f'  {source} {arrow}|"{text}"| {target}')
+            lines.append(f"  {source} {arrow}|{_piped(edge.label)}| {target}")
         else:
             lines.append(f"  {source} {arrow} {target}")
     for chain in chains:
@@ -254,7 +278,7 @@ def diagram(
         raise ValueError("; ".join(problems))
 
     ids: dict[str, str] = {}
-    head = [f"accTitle: {title}", f"accDescr: {description}"]
+    head = [f"accTitle: {_one_line(title)}", f"accDescr: {_one_line(description)}"]
     candidates = rows(layout.graph) if profile.row_groups else {}
     found = {gid: row for gid, row in candidates.items() if gid not in layout.inner}
     body = flowchart(
@@ -282,31 +306,3 @@ def diagram(
     return f"{profile.fronts['flowchart']}\n{body}" + "".join(
         f"  {line}\n" for line in tail
     )
-
-
-def score(found: Graph, expected: Mapping[str, list]) -> dict[str, float]:
-    """Return how much of an expected graph a reader recovered, by label.
-
-    `expected` holds `nodes` (labels), `edges` ([from, to] labels) and
-    `contains` ([group, member] labels). Each score is the share recovered, 0 to 1.
-    """
-    by_id = {n.id: n.label for n in found.nodes} | {g.id: g.label for g in found.groups}
-    got_nodes = {n.label for n in found.nodes}
-    got_edges = {(by_id.get(e.source), by_id.get(e.target)) for e in found.edges}
-    got_contains = {(by_id.get(n.group), n.label) for n in found.nodes if n.group}
-    got_contains |= {(by_id.get(g.parent), g.label) for g in found.groups if g.parent}
-
-    def share(wanted: list, got: set) -> float:
-        return (
-            sum(1 for item in wanted if tuple(item) in got or item in got) / len(wanted)
-            if wanted
-            else 1.0
-        )
-
-    return {
-        "nodes": share(list(expected.get("nodes", [])), got_nodes),
-        "edges": share([tuple(e) for e in expected.get("edges", [])], got_edges),
-        "contains": share(
-            [tuple(c) for c in expected.get("contains", [])], got_contains
-        ),
-    }
