@@ -144,6 +144,22 @@ lint:
     # they read as one line. Contacts here and there don't add up to one.
     join_px: 6
 
+chart:
+  # The bundles a chart page runs, each a file in an npm package the lock pins.
+  bundles:
+    - {package: vega, file: package/build/vega.min.js}
+    - {package: vega-lite, file: package/build/vega-lite.min.js}
+  # The font a chart is laid out in, loaded by the page so the host's fonts
+  # never move a label. A reference repo's file of this path wins.
+  font: fonts/inter-variable.woff2
+  lint:
+    # Values spread past this many times need a log axis, and `scale: auto` takes one.
+    log_spread: 10
+    # One SVG, in bytes, so a page stays light.
+    max_bytes: 100000
+    # A label and a dot, or two labels, overlap past this many px.
+    overlap_px: 1
+
 # Where `merrow skill install` puts merrow's agent skill: Claude Code's
 # personal skills dir.
 skill_dir: ~/.claude/skills

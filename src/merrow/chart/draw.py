@@ -1,0 +1,178 @@
+"""Draw charts in merrow's offline page: an SVG a theme, a PNG on request, and the boxes the lint measures."""
+
+import base64
+import contextlib
+import copy
+import re
+from collections.abc import Generator, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from merrow import MerrowError, bundle, config, render
+from merrow.chart.build import Drawn
+from merrow.chart.theme import contrast, mix
+
+SCRIPT = Path(__file__).with_name("chart.js")
+# Attributes a picture in a page never reads, and opacity at its default.
+_DROP = re.compile(
+    r' (?:class|role|aria-roledescription|aria-label|aria-hidden|pointer-events)="[^"]*"'
+    r'| (?:stroke-|fill-)?opacity="1"'
+)
+_FONT = re.compile(r' font-family="([^"]*)"')
+_SIZE = re.compile(r'<svg[^>]* width="([\d.]+)" height="([\d.]+)"')
+_HEX = re.compile(r"#[0-9A-Fa-f]{6}")
+
+
+class ChartRenderError(MerrowError):
+    """Vega failed on a chart."""
+
+
+def font_face(settings: Any) -> str:
+    """Return the page's `@font-face` for the chart font, the file embedded so the page stays offline."""
+    path = config.data_file(settings, str(settings.get("chart")["font"]))
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    return (
+        "@font-face{font-family:Inter;font-weight:100 900;"
+        f"src:url(data:font/woff2;base64,{data}) format('woff2')}}"
+    )
+
+
+def scripts(settings: Any) -> list[Path]:
+    """Return the pinned Vega bundles, fetched when missing, then merrow's chart script."""
+    bundles = settings.get("chart")["bundles"]
+    return [bundle.fetch(settings, wanted) for wanted in bundles] + [SCRIPT]
+
+
+def trimmed(svg: str) -> str:
+    """Return Vega's SVG with unread attributes dropped and its commonest font named once on the root."""
+    fonts = _FONT.findall(svg)
+    svg = _DROP.sub("", svg)
+    if fonts:
+        common = max(sorted(set(fonts)), key=fonts.count)
+        svg = svg.replace(f' font-family="{common}"', "")
+        svg = svg.replace("<svg ", f'<svg font-family="{common}" ', 1)
+    return svg
+
+
+def size(svg: str) -> tuple[float, float]:
+    """Return an SVG's width and height in px.
+
+    Raises:
+        ChartRenderError: The root has no width and height.
+    """
+    found = _SIZE.search(svg)
+    if found is None:
+        raise ChartRenderError("the SVG root has no width and height")
+    return float(found[1]), float(found[2])
+
+
+def themed(drawn: Drawn, values: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a chart's spec in one theme: a heatmap's cell fills, and the text colour that reads best on each.
+
+    Raises:
+        ChartRenderError: A heatmap stop names no chart colour.
+    """
+    spec = copy.deepcopy(drawn.spec)
+    if drawn.kind != "heat":
+        return spec
+    stops = []
+    for at, name in spec["stops"]:
+        colour = str(values.get(name, name))
+        if not _HEX.fullmatch(colour):
+            raise ChartRenderError(
+                f"{drawn.name}: stop colour {name!r} is no chart colour"
+            )
+        stops.append((float(at), colour))
+    inks = (values["ink"], values["on-warm"])
+    for row in spec["rows"]:
+        row["fills"] = [mix(stops, value) for value in row["values"]]
+        row["inks"] = [
+            max(inks, key=lambda ink, fill=fill: contrast(ink, fill))
+            for fill in row["fills"]
+        ]
+    return spec
+
+
+class Drawer:
+    """A page with Vega, Vega-Lite and the chart kinds loaded, which draws, measures and shoots charts.
+
+    Attributes:
+        page: The playwright page, offline.
+        browser: The browser it runs in, as `browser.launch` names it.
+    """
+
+    def __init__(self, page: Any, browser_name: str, face: str) -> None:
+        """Hold a page `drawing` set up, and the `@font-face` a PNG page needs."""
+        self.page = page
+        self.browser = browser_name
+        self._face = face
+        self._shots: dict[float, Any] = {}
+
+    def svg(
+        self, drawn: Drawn, values: Mapping[str, Any]
+    ) -> tuple[str, dict[str, Any], dict[str, Any]]:
+        """Return a chart's SVG in a theme, the boxes the lint reads, and the spec it drew.
+
+        Raises:
+            ChartRenderError: Vega failed on the chart, or a heatmap stop names no colour.
+        """
+        # Imported here so the steps that need no page run without playwright.
+        from playwright.sync_api import Error
+
+        spec = themed(drawn, values)
+        try:
+            raw = self.page.evaluate(
+                "async ([k, d, t]) => await window.chart[k](d, t)",
+                [drawn.kind, spec, dict(values)],
+            )
+            boxes = self.page.evaluate(
+                "async (s) => await window.chart.measure(s)", raw
+            )
+        except Error as failure:
+            raise ChartRenderError(f"{drawn.name}: {failure.message}") from failure
+        return trimmed(raw), boxes, spec
+
+    def png(
+        self,
+        svg: str,
+        target: Path,
+        canvas: str,
+        scale: float,
+        frame: Sequence[int] | None = None,
+    ) -> None:
+        """Write an SVG as a PNG at `scale`, fitted to a `frame` of width and height in px when given."""
+        if scale not in self._shots:
+            shot = self.page.context.browser.new_page(device_scale_factor=scale)
+            shot.route("**/*", lambda route: route.abort())
+            self._shots[scale] = shot
+        shot = self._shots[scale]
+        width, height = size(svg)
+        if frame:
+            fit = min(frame[0] * 0.94 / width, frame[1] * 0.94 / height)
+            fitted = svg.replace("<svg ", '<svg style="width:100%;height:100%" ', 1)
+            body = (
+                f'<div id="f" style="width:{frame[0]}px;height:{frame[1]}px;display:flex;'
+                f'align-items:center;justify-content:center;background:{canvas}">'
+                f'<div style="width:{width * fit}px;height:{height * fit}px">{fitted}</div></div>'
+            )
+        else:
+            body = f'<div id="f" style="display:inline-block;background:{canvas}">{svg}</div>'
+        shot.set_content(
+            f"<!doctype html><style>{self._face}body{{margin:0;background:{canvas}}}</style>{body}"
+        )
+        shot.evaluate("document.fonts.ready.then(() => true)")
+        shot.locator("#f").screenshot(path=str(target))
+
+
+@contextlib.contextmanager
+def drawing(settings: Any) -> Generator[Drawer]:
+    """Yield a chart drawer in merrow's offline page, closing its browser however the block ends."""
+    face = font_face(settings)
+    with render.page(settings, scripts(settings), head=f"<style>{face}</style>") as (
+        opened,
+        name,
+    ):
+        opened.evaluate(
+            "Promise.all(['400', '500', '600', '650'].map(w => document.fonts.load(w + ' 13px Inter')))"
+        )
+        yield Drawer(opened, name, face)

@@ -1,6 +1,6 @@
 ---
 name: merrow-diagrams
-description: Draw, render and lint a diagram with merrow, from a diagram file or hand-written Mermaid. Use when a page needs a new or changed Mermaid diagram, or a diagram fails merrow lint.
+description: Draw, render and lint a diagram or a chart with merrow, from a diagram file, hand-written Mermaid, or a data file and a chart file. Use when a page, slide or video needs a new or changed Mermaid diagram or data chart, or either fails merrow lint.
 ---
 
 # Drawing a diagram with merrow
@@ -35,9 +35,32 @@ Hand-written Mermaid works too. Write the body with its `accTitle` and `accDescr
 
 A tool that writes Mermaid does the same: the body, its `class a,b ingest` lines and an empty `%% merrow:begin` / `%% merrow:end` pair, then `merrow diagram apply`. Apply exits 0 and prints `changed` or `unchanged` a file. A missing file or profile, an object the profile can't style, or a marker with no partner exits 2 with the reason, and no file is written.
 
+## Charts
+
+A chart is plotted data: a benchmark, a comparison, a trend. The rules are [charts.md](charts.md) beside this file. Keep the data file plain, one row a result, and put what the chart says in a chart file beside it.
+
+1. Write the data as TSV with a header row, unit in brackets or a `unit` column, and `# source: <script>` on top. Keep values as measured. A cell that isn't a number is reported as skipped, never dropped silently.
+2. Write the chart file. `merrow chart schema` prints its fields. The title states the finding, and `{wins}`, `{total}`, `{max}` and the rest fill from the data, so it can't go stale:
+
+   ```yaml
+   kind: dot
+   data: how-fast.tsv
+   title: Against these alternatives, grippo takes up to {max:.0f}x fewer instructions
+   subtitle: Times fewer instructions, geometric mean of each job's rows. 1x is level.
+   conclusion: grippo takes fewer instructions than each alternative, up to {max:.0f}x fewer.
+   axis: Fewer instructions than the alternative (log scale)
+   filled: {default_choice: "yes"}
+   sub: against {baseline}
+   legend: {filled: first choice, hollow: another alternative}
+   ```
+
+3. `merrow chart render how-fast.yaml --out docs/img --page` writes a light and a dark SVG and prints each drawing's findings and skipped rows, then the `<picture>` block. It exits 1 on a finding: fix the chart file, never the SVG. `--destination slide` or `video` adds PNGs.
+4. Open both SVGs. Lint measures overlaps, contrast and the axis, not whether the title is true.
+
 ## What goes wrong
 
 - A home-made renderer or apply script. merrow's commands are the tooling.
+- A chart drawn by hand in matplotlib or a spreadsheet when `merrow chart` has the kind. Where it doesn't, copy the tokens from charts.md.
 - A long chain in one row. The writer stacks a chain past four ranks in stages, so let it. Edges between stages join stage to stage, so the picture no longer says which box hands over. Where that matters, say it in the caption or draw the hand-over as its own L4 diagram. A system boundary whose inside runs past the profile's `stack_after` columns is stacked the same way: the boundary lays out across, its neighbours sit above and below, and their arrows land on the boundary, not the box inside.
 - A dropped optional path. Mark the edge `optional: true` and it draws dotted, with its label.
 - A node or arrow that isn't in the code. Diagrams come from reading the code, never from imagination.

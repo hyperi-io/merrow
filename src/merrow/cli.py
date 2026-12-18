@@ -33,11 +33,14 @@ from merrow import (
 from merrow.lint import diagram_check, findings
 from merrow.sources import lock
 
-app = Typer(help="Style, render and lint Mermaid diagrams.", no_args_is_help=True)
+app = Typer(
+    help="Style, render and lint Mermaid diagrams and charts.", no_args_is_help=True
+)
 # The modules each extra brings, which a core install lacks.
 config_app = Typer(help="The resolved configuration.", no_args_is_help=True)
 tools_app = Typer(
-    help="The pinned Mermaid bundle and browser render runs on.", no_args_is_help=True
+    help="The pinned Mermaid and chart bundles and the browser render runs on.",
+    no_args_is_help=True,
 )
 source_app = Typer(
     help="Publisher sources: detect releases, pin, fetch.", no_args_is_help=True
@@ -58,11 +61,16 @@ app.add_typer(diagram_app, name="diagram")
 app.add_typer(profile_app, name="profile")
 app.add_typer(graph_app, name="graph")
 app.add_typer(skill_app, name="skill")
+chart_app = Typer(
+    help="Charts: a data file and a chart file, drawn to SVG and linted.",
+    no_args_is_help=True,
+)
+app.add_typer(chart_app, name="chart")
 
 
 @app.callback()
 def main(version: bool = version_option("merrow")) -> None:
-    """Style, render and lint Mermaid diagrams."""
+    """Style, render and lint Mermaid diagrams and charts."""
 
 
 def _needs(extra: str, command: str) -> None:
@@ -125,15 +133,23 @@ def tools_ensure(
         help="Also install the browser's system libraries (Debian and Ubuntu, asks for sudo)",
     ),
 ) -> None:
-    """Fetch the pinned Mermaid bundle and install the browser if missing, then print them."""
+    """Fetch the pinned Mermaid and chart bundles and install the browser if missing, then print them."""
     _needs("render", "tools ensure")
     settings = config.load()
     browser.ensure(settings, deps=install_deps)
+    charts = {
+        wanted["package"]: {
+            "version": bundle.version(settings, wanted["package"]),
+            "bundle": str(bundle.fetch(settings, wanted)),
+        }
+        for wanted in settings.get("chart")["bundles"]
+    }
     print(
         json.dumps(
             {
                 "mermaid": bundle.version(settings),
                 "bundle": str(bundle.path(settings)),
+                "charts": charts,
                 "browser": settings.get("browser"),
             }
         )
@@ -554,6 +570,104 @@ def diagram_lint(
     code = diagram_check.main(argv)
     if code:
         raise Exit(code)
+
+
+def _charts(files: list[Path], settings: Any, flags: Mapping[str, str]) -> list[Any]:
+    """Return every chart the files draw, each name once.
+
+    Raises:
+        BadParameter: Two charts write one name.
+    """
+    from merrow.chart import publish
+
+    charts = [drawn for path in files for drawn in publish.load(path, settings, flags)]
+    _one_name_each([(Path(drawn.name), drawn.name) for drawn in charts])
+    return charts
+
+
+@chart_app.command("schema")
+def chart_schema() -> None:
+    """Print the chart file's JSON Schema."""
+    from merrow.chart import model
+
+    print(json.dumps(model.schema(), indent=1))
+
+
+@chart_app.command("render")
+def chart_render(
+    files: list[Path] = Argument(help="Chart files, YAML or JSON, or TSV data files"),
+    out_dir: Path = Option(..., "--out", help="Directory for the SVGs and PNGs"),
+    name: str = Option("", "--profile", help="Profile, default the configured one"),
+    where: str = Option(
+        "", "--destination", help="Destination: page, slide, video or your own"
+    ),
+    page: bool = Option(
+        False, "--page", help="Print the <picture> block that puts each chart on a page"
+    ),
+    png: bool | None = Option(
+        None,
+        "--png/--no-png",
+        help="Write PNGs too. Default: what the destination says",
+    ),
+    kind: str = Option("", "--kind", help="A TSV's kind: dot, dumbbell or heat"),
+    title: str = Option("", "--title", help="A TSV's title"),
+    conclusion: str = Option("", "--conclusion", help="A TSV's alt text"),
+) -> None:
+    """Draw each chart in each theme of the destination. Prints one JSON line a drawing.
+
+    Each line names its SVG, any PNGs, the rows that couldn't be plotted and
+    the lint findings. Exits 1 when any drawing has a finding.
+    """
+    _needs("render", "chart render")
+    from merrow.chart import publish
+
+    settings = config.load()
+    target = destination.load(settings, where or None)
+    charts = _charts(
+        files, settings, {"kind": kind, "title": title, "conclusion": conclusion}
+    )
+    reports = publish.render(charts, out_dir, settings, target, name or None, png)
+    for report in reports:
+        print(json.dumps(report))
+    if page:
+        for drawn in charts:
+            block = publish.picture(drawn.name, drawn.conclusion, list(target.themes))
+            print(json.dumps({"chart": drawn.name, "page": block}))
+    if any(report["findings"] for report in reports):
+        raise Exit(1)
+
+
+@chart_app.command("lint")
+def chart_lint(
+    files: list[Path] = Argument(help="Chart files, YAML or JSON, or TSV data files"),
+    name: str = Option("", "--profile", help="Profile, default the configured one"),
+    where: str = Option(
+        "", "--destination", help="Destination: page, slide, video or your own"
+    ),
+    as_json: bool = Option(False, "--json", help="Print the results as JSON"),
+    kind: str = Option("", "--kind", help="A TSV's kind: dot, dumbbell or heat"),
+    conclusion: str = Option("", "--conclusion", help="A TSV's alt text"),
+) -> None:
+    """Draw each chart without writing it and check it. Exits 1 on any finding."""
+    _needs("render", "chart lint")
+    from merrow.chart import publish
+
+    settings = config.load()
+    target = destination.load(settings, where or None)
+    charts = _charts(files, settings, {"kind": kind, "conclusion": conclusion})
+    reports = publish.render(charts, None, settings, target, name or None, False)
+    if as_json:
+        print(json.dumps(reports, indent=1))
+    else:
+        for report in reports:
+            shown = f"{report['chart']} ({report['theme']})"
+            print(f"{'FAIL' if report['findings'] else 'ok  '}  {shown}")
+            for problem in report["findings"]:
+                print(f"        {problem}")
+            for skipped in report.get("skipped", []):
+                print(f"        skipped: {skipped}")
+    if any(report["findings"] for report in reports):
+        raise Exit(1)
 
 
 def run() -> None:

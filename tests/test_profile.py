@@ -269,16 +269,38 @@ def test_a_destination_extending_page_changes_what_it_names(monkeypatch, tmp_pat
         {"column": 860, "max_width": 1250, "max_height": 600},
     ), "page is the default and holds the limits house had"
     pages = settings.get("render")["themes"]
-    assert page.themes == pages, "page renders every configured theme as it is"
+    github_dark = {"chart_canvas": "#0D1117"}
+    assert page.themes == {
+        "light": pages["light"],
+        "dark": pages["dark"] | github_dark,
+    }, "page renders every configured theme, a chart on GitHub's dark page"
     site = destination.load(settings, "site")
     assert site.limits == {**page.limits, "column": 692}
     assert site.themes == {
         "light": pages["light"],
         "dark": pages["dark"] | {"background": "#0D1117"},
-    }
+    }, "a theme entry replaces the one it extends, so the chart canvas is the token's"
     slide = destination.load(settings, "slide")
     assert slide.limits == {"column": 1600, "max_width": 2400, "max_height": 1600}
     assert list(slide.themes) == ["light"]
+    video = destination.load(settings, "video")
+    assert video.limits == slide.limits, "video extends slide"
+    assert list(video.themes) == ["light", "dark"]
+    # Charts: (scale, a PNG by default, PNG scales, frame).
+    charts = {
+        where.name: (
+            where.chart["scale"],
+            where.chart["png"],
+            where.chart["png_scales"],
+            where.chart.get("frame"),
+        )
+        for where in (page, slide, video)
+    }
+    assert charts == {
+        "page": (1, False, [2], None),
+        "slide": (1.7, True, [2], [1600, 900]),
+        "video": (2, True, [1, 2], [1920, 1080]),
+    }
     # A fence stays a fence where the renderer draws it: (plain, with an icon node).
     forms = {
         where.name: (where.images(False), where.images(True))

@@ -1,6 +1,6 @@
-# Destinations: where a diagram is published. A profile is what a diagram is
-# about, and a destination is the page it lands on. A destination with
-# `extends: <destination>` takes that one's entries under its own, so a
+# Destinations: where a diagram or chart is published. A profile is what a
+# diagram is about, and a destination is the page it lands on. A destination
+# with `extends: <destination>` takes that one's entries under its own, so a
 # reference repo's docs site names what differs from `page`.
 
 destination: page
@@ -26,6 +26,11 @@ destinations:
       themes: [light, dark]
       # An image's link. GitHub shows the one whose fragment is the reader's theme.
       link: "{diagram.name}-{theme.name}.svg#gh-{theme.name}-mode-only"
+    # A chart's background on GitHub's dark page, over the profile's canvas.
+    themes: {dark: {chart_canvas: "#0D1117"}}
+    # Charts: `scale` multiplies type and marks, `png` adds a PNG at each of
+    # `png_scales`, `frame` fits the chart to a fixed canvas, `max_rows` is lint's.
+    chart: {scale: 1, png: false, png_scales: [2]}
   # A slide in a deck: no live Mermaid, one theme, a wide page.
   slide:
     limits: {column: 1600, max_width: 2400, max_height: 1600}
@@ -33,3 +38,12 @@ destinations:
     images:
       themes: [light]
       link: "{diagram.name}-{theme.name}.svg"
+    # A 16:9 slide, slide-sized type, a PNG at 2x beside the SVG.
+    chart: {scale: 1.7, png: true, png_scales: [2], frame: [1600, 900], max_rows: 12}
+  # A video frame: 1920x1080, and 3840x2160 from the same page at 2x.
+  video:
+    extends: slide
+    images:
+      themes: [light, dark]
+    themes: {dark: {chart_canvas: "#0D1117"}}
+    chart: {scale: 2, png: true, png_scales: [1, 2], frame: [1920, 1080], max_rows: 12}
