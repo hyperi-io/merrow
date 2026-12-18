@@ -718,11 +718,16 @@ def clip_render(
     formats: str = Option(
         "", "--format", help="Comma-separated: webp, mp4, gif, apng, jxl. Default webp"
     ),
+    shots: bool = Option(
+        False,
+        "--shots",
+        help="Also write each scene's last frame as <clip>-<n>.png, a web clip's steps as its scenes",
+    ),
 ) -> None:
     """Record each clip file and cut it to each format, with a poster PNG.
 
     Prints one JSON line a file written: the clip, its kind, the theme of a
-    terminal clip, the format, the path and the size.
+    terminal clip, the scene of a --shots frame, the format, the path and the size.
     """
     _needs("render", "clip render")
     from merrow.clip import model, publish
@@ -732,7 +737,9 @@ def clip_render(
     clips = [(path, model.read(path)) for path in files]
     _one_name_each([(path, clip.id) for path, clip in clips])
     for path, clip in clips:
-        for report in publish.render(clip, path, out_dir, settings, theme, names):
+        for report in publish.render(
+            clip, path, out_dir, settings, theme, names, shots
+        ):
             print(json.dumps(report))
 
 

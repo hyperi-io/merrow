@@ -95,12 +95,26 @@ class Look(_Strict):
     scene_ms: int | None = Field(None, ge=0)
 
 
-class Terminal(_Strict):
+class _Clip(_Strict):
+    """What every kind of clip has.
+
+    Attributes:
+        id: The output's name. Default: the file's name without its suffix.
+        end_frame: An SVG, a path beside the clip file, held after the last
+            frame at the clip's size.
+        end_seconds: Seconds it holds, over the config's `clip.end_frame.seconds`.
+    """
+
+    id: str = ""
+    end_frame: str = ""
+    end_seconds: float | None = Field(None, gt=0)
+
+
+class Terminal(_Clip):
     """A clip of a terminal, recorded with VHS.
 
     Attributes:
         kind: `terminal`.
-        id: The output's name. Default: the file's name without its suffix.
         setup: Typed off screen first, for example `cd demo`.
         repl: The command a `repl` scene starts.
         session: A remote shell every scene runs in.
@@ -110,7 +124,6 @@ class Terminal(_Strict):
     """
 
     kind: Literal["terminal"]
-    id: str = ""
     setup: str = ""
     repl: str = "python3 -q"
     session: Session | None = None
@@ -170,12 +183,11 @@ class Crop(_Strict):
     height: int | None = Field(None, gt=0)
 
 
-class Web(_Strict):
+class Web(_Clip):
     """A clip of a web page, recorded in merrow's own Chrome.
 
     Attributes:
         kind: `web`.
-        id: The output's name. Default: the file's name without its suffix.
         url: The page. A path without a scheme is a file beside the clip file.
         width: Window width in px, over the config's `clip.web`.
         height: Window height in px.
@@ -185,7 +197,6 @@ class Web(_Strict):
     """
 
     kind: Literal["web"]
-    id: str = ""
     url: str
     width: int | None = Field(None, gt=0)
     height: int | None = Field(None, gt=0)

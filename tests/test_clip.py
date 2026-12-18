@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 
 from merrow import cli, config, proc
 from merrow.cli import app
-from merrow.clip import encode, model, publish, tape, vhs, web
+from merrow.clip import encode, endframe, model, publish, tape, vhs, web
 from merrow.clip.model import ClipError, Terminal
 
 ENCODERS = """Encoders:
@@ -83,6 +83,9 @@ class Tools:
             self.tapes.append(text)
             video = json.loads(text.splitlines()[0].removeprefix("Output "))
             Path(video).write_bytes(b"v")
+            for line in text.splitlines():
+                if line.startswith("Screenshot "):
+                    Path(json.loads(line.removeprefix("Screenshot "))).write_bytes(b"s")
         return subprocess.CompletedProcess(argv, 0, out, "")
 
 
@@ -620,3 +623,221 @@ def test_a_web_clip_whose_anchor_isnt_on_the_page_says_so(tmp_path, tools):
     )
     result = render([str(path), "--out", str(tmp_path / "o")])
     assert "Nowhere" in str(result.exception)
+
+
+SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect width="40" height="20" fill="#2DED88"/></svg>'
+
+
+def test_each_scene_keeps_its_last_frame_when_shots_are_asked(settings):
+    clip = parsed(
+        terminal(
+            id="t",
+            scenes=[
+                {"title": "A", "steps": [{"run": "a", "wait": 5}]},
+                {"title": "B", "steps": [{"run": "b", "wait": 5}]},
+            ],
+        ),
+        "t",
+    )
+    shown = tape.tape(settings, clip, "house", Path("v.mp4"), Path("/o")).splitlines()
+    assert [line for line in shown if line.startswith("Screenshot")] == [
+        'Screenshot "/o/t-1.png"',
+        'Screenshot "/o/t-2.png"',
+    ]
+    assert shown.index('Screenshot "/o/t-1.png"') < shown.index("Ctrl+L")
+    assert "Screenshot" not in tape.tape(settings, clip, "house", Path("v.mp4"))
+
+
+@pytest.mark.parametrize(
+    ("crop", "start", "seconds", "expect"),
+    [
+        ("", 0.0, 3, ["[0:v]fps=10,scale=1200:720,setsar=1,format=yuv420p[a]"]),
+        ("crop=10:10:0:0", 2.5, 1.5, ["[0:v]crop=10:10:0:0,fps=10,scale=1200:720"]),
+    ],
+)
+def test_the_end_frame_is_looped_for_its_seconds_and_joined_at_the_clips_size(
+    settings, tmp_path, monkeypatch, crop, start, seconds, expect
+):
+    fake = Tools()
+    monkeypatch.setattr(proc, "run", fake.run)
+    encode.join(
+        "ffmpeg", tmp_path / "r.mp4", tmp_path / "e.png", tmp_path / "j.mkv",
+        (1200, 720), seconds, settings, crop, start,
+    )  # fmt: skip
+    argv, _, _ = fake.calls[-1]
+    graph = argv[argv.index("-filter_complex") + 1]
+    assert all(piece in graph for piece in expect)
+    assert graph.endswith("[a][b]concat=n=2:v=1:a=0")
+    assert "[1:v]fps=10,scale=1200:720,setsar=1,format=yuv420p[b]" in graph
+    looped = argv[argv.index("-loop") :]
+    assert looped[:7] == ["-loop", "1", "-framerate", "10", "-t", str(seconds), "-i"]
+    assert ("-ss" in argv) == (start > 0)
+    assert argv[-3:] == ["-c:v", "ffv1", str(tmp_path / "j.mkv")]
+
+
+@pytest.mark.parametrize(
+    ("theme", "colour"),
+    [
+        ("house", "#1B1B1D"),
+        ("solarized-light", "#FDF6E3"),
+        ("Dracula", "#FFFFFF"),
+        ("", "#FFFFFF"),
+    ],
+)
+def test_the_end_frame_sits_on_the_theme_background_else_the_configs(
+    settings, theme, colour
+):
+    assert endframe.background(settings, theme) == colour
+
+
+def png_size(path):
+    head = path.read_bytes()
+    return int.from_bytes(head[16:20]), int.from_bytes(head[20:24])
+
+
+def test_an_svg_is_drawn_in_chrome_at_the_clips_size(settings, tmp_path, tools):
+    svg = tmp_path / "end.svg"
+    svg.write_text(SVG, encoding="utf-8")
+    endframe.draw(svg, tmp_path / "end.png", (300, 200), "#112233", settings)
+    assert png_size(tmp_path / "end.png") == (300, 200)
+
+
+def test_an_end_frame_that_isnt_there_is_a_clear_error(settings, tmp_path):
+    with pytest.raises(ClipError, match="end_frame .*nope.svg: No such file"):
+        endframe.draw(
+            tmp_path / "nope.svg", tmp_path / "e.png", (10, 10), "#fff", settings
+        )
+
+
+@pytest.fixture
+def drawn(monkeypatch):
+    """Records the end frames asked for, in place of drawing them."""
+    calls = []
+
+    def draw(svg, target, size, colour, _settings):
+        calls.append((svg.name, size, colour))
+        target.write_bytes(b"p")
+
+    monkeypatch.setattr(endframe, "draw", draw)
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("fields", "theme", "seconds", "colour"),
+    [
+        ({"end_frame": "end.svg"}, "house", "3.0", "#1B1B1D"),
+        (
+            {"end_frame": "end.svg", "end_seconds": 1.5},
+            "solarized-light",
+            "1.5",
+            "#FDF6E3",
+        ),
+        (
+            {"end_frame": "end.svg", "look": {"width": 800, "height": 400}},
+            "Dracula",
+            "3.0",
+            "#FFFFFF",
+        ),
+    ],
+)
+def test_a_terminal_clip_holds_its_end_frame_before_every_format_is_cut(
+    tmp_path, tools, drawn, fields, theme, seconds, colour
+):
+    path = clip_file(tmp_path, terminal(**fields))
+    found = reports(
+        render(
+            [
+                str(path),
+                "--out",
+                str(tmp_path / "o"),
+                "--theme",
+                theme,
+                "--format",
+                "webp,gif",
+            ]
+        )
+    )
+    width, height = (fields.get("look") or {"width": 1200, "height": 720}).values()
+    assert drawn == [("end.svg", (width, height), colour)]
+    join = next(argv for argv, _, _ in tools.calls if "-filter_complex" in argv)
+    assert join[join.index("-t") + 1] == seconds
+    cuts = [
+        argv
+        for argv, _, _ in tools.calls
+        if argv[-1].endswith((".webp", ".gif", "demo.png"))
+    ]
+    assert {Path(argv[argv.index("-i") + 1]).name for argv in cuts} == {"joined.mkv"}
+    assert [r["format"] for r in found] == ["webp", "gif", "png"]
+
+
+def test_a_clip_without_an_end_frame_is_cut_from_the_recording(tmp_path, tools, drawn):
+    path = clip_file(tmp_path, terminal())
+    reports(render([str(path), "--out", str(tmp_path / "o")]))
+    assert drawn == []
+    assert not [argv for argv, _, _ in tools.calls if "-filter_complex" in argv]
+
+
+def test_shots_write_a_png_a_scene_beside_the_poster(tmp_path, tools):
+    body = terminal(
+        scenes=[{"title": n, "steps": [{"run": "ls", "wait": 1}]} for n in "ABC"]
+    )
+    path = clip_file(tmp_path, body, "tour.yaml")
+    out = tmp_path / "o"
+    found = reports(render([str(path), "--out", str(out), "--shots"]))
+    assert [(r["format"], r.get("scene"), Path(r["path"]).name) for r in found] == [
+        ("webp", None, "tour.webp"),
+        ("png", None, "tour.png"),
+        ("png", 1, "tour-1.png"),
+        ("png", 2, "tour-2.png"),
+        ("png", 3, "tour-3.png"),
+    ]
+    assert sorted(p.name for p in out.glob("tour-*.png")) == [
+        "tour-1.png",
+        "tour-2.png",
+        "tour-3.png",
+    ]
+    plain = reports(render([str(path), "--out", str(tmp_path / "p")]))
+    assert len(plain) == 2
+
+
+def test_a_web_clip_saves_the_window_after_each_step_and_holds_its_end_frame(
+    tmp_path, tools, drawn
+):
+    (tmp_path / "page.html").write_text(PAGE, encoding="utf-8")
+    path = clip_file(
+        tmp_path,
+        {
+            "kind": "web",
+            "url": "page.html",
+            "width": 400,
+            "height": 300,
+            "hold_ms": 50,
+            "end_frame": "end.svg",
+            "steps": [
+                {"type": {"label": "Name", "text": "ana", "delay_ms": 1}, "wait": 50},
+                {"press": "Save", "wait": 50},
+            ],
+            "crop": {"height": 101},
+        },
+        "form.yaml",
+    )
+    out = tmp_path / "o"
+    found = reports(
+        render([str(path), "--out", str(out), "--format", "gif", "--shots"])
+    )
+    assert [(r["format"], r.get("scene")) for r in found] == [
+        ("gif", None),
+        ("png", None),
+        ("png", 1),
+        ("png", 2),
+    ]
+    assert drawn == [("end.svg", (400, 100), "#FFFFFF")]
+    first, second = out / "form-1.png", out / "form-2.png"
+    assert png_size(first) == png_size(second) == (400, 100)
+    assert first.read_bytes() != second.read_bytes()
+
+
+@pytest.mark.parametrize("body", [{"end_seconds": 0}, {"end_seconds": -1}])
+def test_an_end_frame_must_be_held_for_a_positive_time(tmp_path, body):
+    with pytest.raises(ClipError, match="end_seconds"):
+        model.read(clip_file(tmp_path, terminal(**body)))
