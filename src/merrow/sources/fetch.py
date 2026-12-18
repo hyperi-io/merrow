@@ -53,7 +53,7 @@ def _download(url: str, limits: Limits) -> bytes:
     # Identity encoding and raw chunks, so no decoder inflates a chunk past the cap.
     with (
         httpx.Client(
-            verify=ssl_context(CryptoProfile.PROD),
+            verify=ssl_context(CryptoProfile.PUBLIC_WEB),
             timeout=limits.download_timeout_seconds,
             follow_redirects=True,
             headers={"Accept-Encoding": "identity"},

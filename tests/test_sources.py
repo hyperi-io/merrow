@@ -227,9 +227,11 @@ def test_a_cache_path_outside_the_cache_is_refused(tmp_path, source, url, sha256
 
 
 def test_a_failed_write_leaves_no_partial_file(tmp_path):
-    with pytest.raises(TypeError):
-        fetch.write_atomic(tmp_path / "out.bin", None)
-    assert list(tmp_path.iterdir()) == []
+    taken = tmp_path / "out"
+    (taken / "inside").mkdir(parents=True)
+    with pytest.raises(OSError):
+        fetch.write_atomic(taken, b"data")
+    assert [p.name for p in tmp_path.iterdir()] == ["out"]
 
 
 def test_a_bad_content_length_is_a_download_error():
@@ -239,7 +241,7 @@ def test_a_bad_content_length_is_a_download_error():
             self.send_header("Content-Length", "many")
             self.end_headers()
 
-        def log_message(self, *args):
+        def log_message(self, format, *args):
             pass
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bad)

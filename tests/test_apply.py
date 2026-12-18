@@ -195,8 +195,11 @@ def test_a_bad_file_exits_2_and_no_file_is_written(settings, tmp_path, bad, said
         assert isinstance(result.exception, FileNotFoundError), "run() exits 2 on it"
     else:
         assert result.exit_code == 2
-        # Typer boxes the message, so its border is read past.
-        assert said in " ".join(re.sub("[\u2500-\u257f]", " ", result.output).split())
+        # Typer boxes the message, and colours it under CI, so both are read past.
+        plain = re.sub(
+            "[\u2500-\u257f]", " ", re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+        )
+        assert said in " ".join(plain.split())
         assert other.read_text(encoding="utf-8") == bad
     assert good.read_text(encoding="utf-8") == HAND, "the good file waits for the bad"
 

@@ -35,7 +35,7 @@ def test_run_returns_every_outcome(code, timeout, returncode, tail_has):
 
 def test_stopping_a_tool_that_already_exited_is_no_error():
     with subprocess.Popen(
-        [sys.executable, "-c", "pass"], start_new_session=True
+        [sys.executable, "-c", "pass"], start_new_session=True, text=True
     ) as done:
         done.wait()
     proc._stop(done)

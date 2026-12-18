@@ -1097,7 +1097,7 @@ def test_lint_reaches_no_network(tmp_path, monkeypatch, site):
 
 def test_a_page_with_no_diagrams_starts_no_browser():
     # Settings with nothing in them would fail any browser start.
-    assert dc.render([], PAGE, {}, dict, []) == ([], "")
+    assert dc.render([], PAGE, {}, lambda source: {}, []) == ([], "")
 
 
 def _as_written(source):
@@ -1511,6 +1511,7 @@ def test_lint_measures_the_svg_render_publishes(tmp_path, monkeypatch):
     ]
     svg = Path("o/icons-light.svg").read_text(encoding="utf-8")
     box = re.search(r'viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"', svg)
+    assert box, "the published SVG has a viewBox"
     published = (round(float(box[1])), round(float(box[2])))
     assert (verdict["measured"]["width"], verdict["measured"]["height"]) == published
     assert any(box["icon"] for box in verdict["measured"]["boxes"])
