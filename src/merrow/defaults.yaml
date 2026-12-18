@@ -257,6 +257,11 @@ clip:
     typing_ms: 45
     # How long the last frame holds.
     hold_ms: 2500
+  # An `end_frame` SVG is drawn at the clip's size on this background, which a
+  # terminal clip replaces with its theme's, and held this many seconds.
+  end_frame:
+    seconds: 3
+    background: "#FFFFFF"
   # What every format is cut to from the recording.
   encode:
     fps: 10

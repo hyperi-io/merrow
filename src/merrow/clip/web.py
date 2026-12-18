@@ -18,11 +18,15 @@ class Recording:
         video: The recording, a WebM.
         start: Seconds of it before the first step, which the clip trims.
         crop: The ffmpeg `crop` filter for the clip's crop, or "" to keep all.
+        size: The kept frame's width and height in px.
+        shots: The frame after each step, when asked for.
     """
 
     video: Path
     start: float
     crop: str
+    size: tuple[int, int]
+    shots: tuple[Path, ...]
 
 
 def address(url: str, base: Path) -> str:
@@ -47,8 +51,8 @@ def _step(page: Any, step: WebStep, use: Any) -> None:
     page.wait_for_timeout(use["step_ms"] if step.wait is None else step.wait)
 
 
-def _crop(page: Any, wanted: Crop, size: tuple[int, int]) -> str:
-    """Return the ffmpeg crop filter for `wanted` in a window of `size`.
+def _box(page: Any, wanted: Crop, size: tuple[int, int]) -> tuple[int, int, int, int]:
+    """Return the `(width, height, left, top)` of `wanted` in a window of `size`.
 
     Raises:
         ClipError: The anchor text isn't visible on the page.
@@ -65,11 +69,16 @@ def _crop(page: Any, wanted: Crop, size: tuple[int, int]) -> str:
     # An H.264 and WebP frame needs even sides.
     width = (wanted.width or size[0] - left) & ~1
     height = (wanted.height or size[1] - top) & ~1
-    return f"crop={width}:{height}:{left}:{top}"
+    return width, height, left, top
 
 
-def record(clip: Web, base: Path, work: Path, settings: Any) -> Recording:
+def record(
+    clip: Web, base: Path, work: Path, settings: Any, shots: Path | None = None
+) -> Recording:
     """Play the clip's steps in a page recorded to a WebM in `work`.
+
+    With `shots`, a directory, the cropped window is saved as `<id>-<n>.png`
+    after each step's pause.
 
     Raises:
         ClipError: A step or the crop anchor can't be found on the page.
@@ -90,15 +99,31 @@ def record(clip: Web, base: Path, work: Path, settings: Any) -> Recording:
                 record_video_size={"width": size[0], "height": size[1]},
             )
             context.set_default_timeout(wait_ms)
-            opened = begun = time.monotonic()
+            taken: list[Path] = []
+            box = (*size, 0, 0)
             page = context.new_page()
+            # The recording starts when the page opens.
+            opened = begun = time.monotonic()
             try:
                 page.goto(address(clip.url, base), wait_until="networkidle")
                 begun = time.monotonic()
-                for step in clip.steps:
+                for number, step in enumerate(clip.steps, 1):
                     _step(page, step, use)
+                    if shots:
+                        box = _box(page, clip.crop, size) if clip.crop else box
+                        taken.append(shots / f"{clip.id}-{number}.png")
+                        left, top = box[2:]
+                        page.screenshot(
+                            path=str(taken[-1]),
+                            clip={
+                                "x": left,
+                                "y": top,
+                                "width": box[0],
+                                "height": box[1],
+                            },
+                        )
                 page.wait_for_timeout(hold)
-                crop = _crop(page, clip.crop, size) if clip.crop else ""
+                box = _box(page, clip.crop, size) if clip.crop else box
             except Error as failed:
                 raise ClipError(f"{clip.id}: {failed}") from failed
             finally:
@@ -106,4 +131,6 @@ def record(clip: Web, base: Path, work: Path, settings: Any) -> Recording:
             video = Path(page.video.path())
         finally:
             shown.close()
-    return Recording(video, begun - opened, crop)
+    width, height, left, top = box
+    crop = f"crop={width}:{height}:{left}:{top}" if clip.crop else ""
+    return Recording(video, begun - opened, crop, (width, height), tuple(taken))

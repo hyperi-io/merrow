@@ -77,6 +77,7 @@ A terminal clip types each step at a shell prompt, records it with VHS and waits
 
 1. `merrow tools ensure --clip` fetches the pinned VHS and checks the host's ffmpeg can write each format. ffmpeg is never bundled.
 2. `merrow clip render tour.yaml --out docs/img` writes `tour.webp` and a poster `tour.png`, and prints a JSON line a file. `--format webp,mp4,gif,apng,jxl` picks others, and `--theme` picks a terminal's look: `house`, `solarized-dark`, `solarized-light`, a theme a reference repo adds under `clip.themes`, or any VHS built-in name.
+   `end_frame: end.svg` holds an SVG, such as the diagram the clip draws, at the clip's size after the last frame, for `end_seconds` or the config's `clip.end_frame.seconds`, and the poster is then that frame. `--shots` also writes each scene's last frame as `tour-<n>.png`, and a web clip's scenes are its steps.
 3. Link the WebP as an image with alt text that says what the clip shows. Keep it under 10 s, and cut a long step with `cut_after`.
 
 Animated WebP is the default: small, and every current browser plays it. MP4 is smaller still but a README can't play it inline. GIF is 256 colours. APNG and JPEG XL come out many times the WebP's size for a terminal, and Edge doesn't decode JPEG XL.
