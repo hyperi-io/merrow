@@ -13,6 +13,7 @@ RULES = {
     "snap_in": 0.15,
     "optional_patterns": "2,3",
     "skip_labels": [r"\d{1,2}"],
+    "part_bytes": 5_000_000,
 }
 
 

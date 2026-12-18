@@ -39,7 +39,8 @@ def members(
     a zip made on a Mac carries.
 
     A file larger than `max_bytes` comes back with no data and is never read, so
-    a bad download can't fill memory.
+    a bad download can't fill memory. A zip or tar member is read no further
+    than its header's size. A link in a directory is never followed.
 
     Raises:
         ValueError: `source` doesn't exist.
@@ -47,7 +48,9 @@ def members(
     if not source.exists():
         raise ValueError(f"{source} is not a file, directory, zip or tarball")
     if source.is_dir():
-        for path in sorted(p for p in source.rglob("*") if p.is_file()):
+        # A link could point anywhere on the host, so only regular files count.
+        found = (p for p in source.rglob("*") if p.is_file() and not p.is_symlink())
+        for path in sorted(found):
             name = path.relative_to(source).as_posix()
             if _wanted(name, pattern, ignore):
                 small = path.stat().st_size <= max_bytes

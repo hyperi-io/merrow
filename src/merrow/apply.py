@@ -3,24 +3,29 @@
 An author writes the body, naming an object as `id:::aws-msk` (the object id
 with dots as hyphens). apply sets the frontmatter, expands a bare object node
 into the profile's label form, and rewrites the class block between the
-markers. Each `:::` stays, so re-running is a no-op and picks up object edits.
+markers. Each `:::` stays, so re-running is a no-op and picks up an object's
+class. A label once written stays: delete it to take the object's new one.
 """
 
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
+from merrow.fence import fences
 from merrow.graph import Node
 from merrow.lint.diagram_check import diagram_type, split_front
 from merrow.objects import L1Object
-from merrow.profile import Profile
-from merrow.render import FENCE, is_markdown
+from merrow.profile import Profile, load, owner
+from merrow.render import is_markdown
 from merrow.write import misfits, profile_label
 
 BEGIN = "%% merrow:begin"
 END = "%% merrow:end"
-_REF = re.compile(r"^(?P<id>[A-Za-z_]\w*)(?P<label>[\[(].*[\])])?:::(?P<ref>[\w-]+)$")
+_REF = re.compile(r"^(?P<id>[A-Za-z_]\w*)(?P<label>[\[({].*[\])}])?:::(?P<ref>[\w-]+)$")
 _SUBGRAPH = re.compile(r"^subgraph\s+([A-Za-z_]\w*)")
+_STYLE = re.compile(r"^style\s+(\S+)\s+(.*)$")
 # Mermaid kinds that take the frontmatter alone: they can name no object.
 _FRONT_ONLY = ("sequenceDiagram", "erDiagram", "classDiagram")
 
@@ -43,10 +48,15 @@ def apply(source: str, profile: Profile, by_ref: Mapping[str, L1Object]) -> str:
     class line is set in place.
 
     Raises:
-        ValueError: An object styles as a class the profile doesn't define, or
-            a class block marker has no partner.
+        ValueError: An object styles as a class the profile doesn't define, a
+            class block marker has no partner, or the frontmatter never closes.
     """
-    _, body = split_front(source)
+    front, body = split_front(source)
+    if front == source:
+        raise ValueError(
+            "the frontmatter has no closing `---`, or no diagram under it: "
+            "every line of the diagram would go"
+        )
     flow = diagram_type(body)[0] in ("flowchart", "graph")
     kept, managed = [], False
     for line in body.splitlines():
@@ -75,18 +85,15 @@ def apply(source: str, profile: Profile, by_ref: Mapping[str, L1Object]) -> str:
             node = Node(match["id"], known.label, known.subtitle)
             label = match["label"] or profile_label(profile, node, known.shape)
             line = f"{_indent(line)}{match['id']}{label}:::{match['ref']}"
-            styles.setdefault(known.style, []).append(match["id"])
+            style = known.style or profile.default_class
+            styles.setdefault(style, []).append(match["id"])
         if found := _SUBGRAPH.match(line.strip()):
             subgraphs.append(found.group(1))
         out.append(line)
 
-    lines = {ln.split()[1]: ln for ln in profile.class_lines}
     pasted = BEGIN not in body and not styles and any(_class_of(ln) for ln in out)
     if flow and pasted:
-        out = [
-            _indent(ln) + lines.get(_class_of(ln), ln.strip()) if _class_of(ln) else ln
-            for ln in out
-        ]
+        out = _refreshed(out, profile, subgraphs)
     elif flow:
         indent = next((_indent(ln) for ln in out[1:] if ln.strip()), "    ")
         order = [ln.split()[1] for ln in profile.class_lines]
@@ -99,6 +106,44 @@ def apply(source: str, profile: Profile, by_ref: Mapping[str, L1Object]) -> str:
         out += [f"{indent}{BEGIN}", *(indent + ln for ln in block), f"{indent}{END}"]
     front = profile.fronts["flowchart" if flow else "other"]
     return f"{front}\n" + "\n".join(out) + "\n"
+
+
+def _refreshed(lines: list[str], profile: Profile, subgraphs: list[str]) -> list[str]:
+    """Return a pasted class block brought up to the profile, each line in place.
+
+    Each class line takes the profile's, and a missing one goes after the last.
+    Each subgraph's boundary line takes the profile's unless it is one of the
+    profile's group styles, and a missing one goes after the last boundary line.
+    """
+    lines_by_class = {ln.split()[1]: ln for ln in profile.class_lines}
+    out: list[str] = []
+    styled: set[str] = set()
+    last_class = last_style = 0
+    for line in lines:
+        name = _class_of(line)
+        style = _STYLE.match(line.strip())
+        if name:
+            line = _indent(line) + lines_by_class.get(name, line.strip())
+            last_class = len(out) + 1
+        elif style and style[1] in subgraphs:
+            styled.add(style[1])
+            if style[2] not in profile.boundaries:
+                line = f"{_indent(line)}style {style[1]} {profile.boundary}"
+            last_style = len(out) + 1
+        out.append(line)
+    indent = _indent(out[last_class - 1])
+    have = {_class_of(ln) for ln in out}
+    classes = [indent + ln for name, ln in lines_by_class.items() if name not in have]
+    boundaries = [
+        f"{indent}style {name} {profile.boundary}"
+        for name in subgraphs
+        if name not in styled
+    ]
+    # The boundary lines follow the class lines, so a new one lands after both.
+    at = max(last_style, last_class)
+    out[at:at] = boundaries
+    out[last_class:last_class] = classes
+    return out
 
 
 def managed(source: str, by_ref: Mapping[str, L1Object]) -> bool:
@@ -125,17 +170,59 @@ def applied(
     name no object.
 
     Raises:
-        ValueError: An object styles as a class the profile doesn't define, or
-            a class block marker has no partner.
+        ValueError: An object styles as a class the profile doesn't define, a
+            class block marker has no partner, or a frontmatter never closes.
     """
     text = path.read_text(encoding="utf-8")
     if not is_markdown(path):
         return text, apply(text, profile, by_ref)
+    lines = text.split("\n")
+    out, start = [], 0
+    for fence in fences(lines):
+        if fence.kind != "mermaid" or not managed(fence.body, by_ref):
+            continue
+        new = apply(fence.body, profile, by_ref).rstrip("\n").split("\n")
+        out += lines[start : fence.opener + 1]
+        out += [fence.indent + line if line else line for line in new]
+        start = fence.closer
+    # A fence the page ends inside takes the page's last newline as a body line.
+    tail = lines[start:] or [""] * text.endswith("\n")
+    return text, "\n".join(out + tail)
 
-    def one(fence: re.Match[str]) -> str:
-        body = fence.group(1)
-        if not managed(body, by_ref):
-            return fence.group(0)
-        return fence.group(0).replace(body, apply(body, profile, by_ref), 1)
 
-    return text, FENCE.sub(one, text)
+@dataclass(slots=True)
+class Looks:
+    """The look a managed diagram takes in each theme of a destination, profiles loaded once a run.
+
+    Attributes:
+        settings: merrow's settings.
+        pages: The destination's themes.
+        by_ref: `objects.by_class_name` of the object library.
+        default: The profile a diagram takes when its frontmatter names none.
+    """
+
+    settings: Any
+    pages: Mapping[str, Mapping[str, Any]]
+    by_ref: Mapping[str, L1Object]
+    default: Profile
+    _owners: dict[str, Profile | None] = field(default_factory=dict)
+    _loaded: dict[tuple[str, str], Profile] = field(default_factory=dict)
+
+    def themed(self, source: str) -> dict[str, str]:
+        """Return the diagram each theme draws: in its profile's look when managed, else as written.
+
+        The profile is the one whose frontmatter the diagram carries, else `default`.
+
+        Raises:
+            ValueError: The diagram can't take its profile, as `apply` says.
+        """
+        if not managed(source, self.by_ref):
+            return dict.fromkeys(self.pages, source)
+        front = split_front(source)[0]
+        name = owner(self.settings, front, self.default, self._owners).name
+        drawn = {}
+        for theme in self.pages:
+            if (name, theme) not in self._loaded:
+                self._loaded[name, theme] = load(self.settings, name, theme, self.pages)
+            drawn[theme] = apply(source, self._loaded[name, theme], self.by_ref)
+        return drawn

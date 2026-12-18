@@ -66,7 +66,7 @@ class Source:
 
 @dataclass(frozen=True, slots=True)
 class Limits:
-    """Size and time caps, and the paths every download ignores, from config."""
+    """Size and time caps, where a download may go, and the paths every download ignores, from config."""
 
     member_bytes: int
     deck_bytes: int
@@ -76,6 +76,8 @@ class Limits:
     install_timeout_seconds: float
     detect_timeout_seconds: float
     ignore: re.Pattern[str] | None = None
+    download_schemes: frozenset[str] = frozenset({"https"})
+    private_hosts: bool = False
 
     @classmethod
     def from_config(cls, limits: Mapping[str, Any], ignore: str | None) -> Limits:
@@ -89,6 +91,8 @@ class Limits:
             download_timeout_seconds=float(limits["download_timeout_seconds"]),
             install_timeout_seconds=float(limits["install_timeout_seconds"]),
             detect_timeout_seconds=float(limits["detect_timeout_seconds"]),
+            download_schemes=frozenset(str(s) for s in limits["download_schemes"]),
+            private_hosts=bool(limits["private_hosts"]),
         )
 
 

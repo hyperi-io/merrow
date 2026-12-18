@@ -1,23 +1,25 @@
 """Mermaid to SVG in a browser page, once per configured theme, with every built icon pack registered.
 
-Packs are read from the packs dir as local files, so a render never fetches
-anything. A Markdown file renders each of its `mermaid` fences.
+Packs are read from the packs dir as local files and the page is offline, so
+a diagram reaches no network. The first render may install the pinned browser
+and fetch the pinned Mermaid bundle. A Markdown file renders each of its
+`mermaid` fences.
 """
 
-import json
+import contextlib
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Generator, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from merrow import MerrowError, browser, bundle, config, post
+from merrow import MerrowError, browser, bundle, config, iconpack, post
+from merrow.fence import fences
 
 _ICONIFY_ID = re.compile(r"IconifyId[0-9a-f]+")
 _PATH_DATA = re.compile(r'( d=")([^"]*)(")')
 _LONG_DECIMAL = re.compile(r"(-?\d+\.\d{2})\d+")
 
-FENCE = re.compile(r"^```mermaid[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 MARKDOWN = (".md", ".markdown", ".mdx")
 
 
@@ -54,10 +56,12 @@ class Diagram:
     Attributes:
         name: Output stem: the file stem, plus `-<n>` for a Markdown fence.
         source: The Mermaid text.
+        themed: The text a theme draws in place of `source`, by theme.
     """
 
     name: str
     source: str
+    themed: Mapping[str, str] = field(default_factory=dict)
 
 
 def diagrams(path: Path) -> Iterator[Diagram]:
@@ -66,18 +70,9 @@ def diagrams(path: Path) -> Iterator[Diagram]:
     if not is_markdown(path):
         yield Diagram(path.stem, text)
         return
-    for number, fence in enumerate(FENCE.finditer(text), 1):
-        yield Diagram(f"{path.stem}-{number}", fence.group(1))
-
-
-def icon_packs(packs: Iterable[Path]) -> list[dict[str, Any]]:
-    """Return every Iconify pack among the files, to register with Mermaid."""
-    found = []
-    for pack in packs:
-        data = json.loads(pack.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and "icons" in data and "prefix" in data:
-            found.append(data)
-    return found
+    drawn = [found for found in fences(text.split("\n")) if found.kind == "mermaid"]
+    for number, found in enumerate(drawn, 1):
+        yield Diagram(f"{path.stem}-{number}", found.body)
 
 
 def _trimmed(svg: str) -> str:
@@ -98,6 +93,93 @@ def _stable_ids(svg: str, prefix: str) -> str:
     )
 
 
+def svg_id(name: str, theme: str) -> str:
+    """Return the SVG id a diagram renders under: from its name, so a render repeats whatever else is in the batch."""
+    return "d-" + re.sub(r"[^A-Za-z0-9_-]", "-", f"{name}-{theme}")
+
+
+class Session:
+    """One browser page with the pinned Mermaid and every built icon pack, which render and lint both draw in.
+
+    Attributes:
+        page: The playwright page, offline.
+        browser: The browser it runs in, as `browser.launch` names it.
+    """
+
+    def __init__(self, page: Any, browser_name: str, settings: Any) -> None:
+        """Hold a page `session` set up, and the render config it draws with."""
+        self.page = page
+        self.browser = browser_name
+        self._options: Mapping[str, Any] = settings.get("render")
+        self._packs = config.pack_files(settings)
+
+    def draw(
+        self,
+        name: str,
+        source: str,
+        theme: str,
+        look: Mapping[str, Any],
+        extra: Mapping[str, Any] | None = None,
+    ) -> str:
+        """Return one diagram's SVG in a theme, as merrow publishes it.
+
+        `look` is the theme's `render.themes` entry. `extra` is Mermaid config
+        over `render.mermaid_config`, such as a renderer's own layout.
+
+        Raises:
+            RenderError: Mermaid failed on the diagram.
+        """
+        # Imported here so the steps that need no page run without playwright.
+        from playwright.sync_api import Error
+
+        suffix = str(look.get("icon_suffix", ""))
+        text = post.themed(source, suffix, self._packs)
+        mermaid = {**self._options["mermaid_config"], **(extra or {})}
+        mermaid["theme"] = look["mermaid"]
+        shown_id = svg_id(name, theme)
+        try:
+            svg = self.page.evaluate(
+                _RENDER, [text, shown_id, mermaid, look["background"]]
+            )
+        except Error as failure:
+            raise RenderError(f"{name} ({theme}): {failure.message}") from failure
+        if groups := post.marks(source):
+            svg = post.group_icons(self.page, svg, groups, self._packs, suffix)
+        return _trimmed(_stable_ids(svg, shown_id))
+
+
+@contextlib.contextmanager
+def session(
+    settings: Any, column: int = 0, script: Path | None = None
+) -> Generator[Session]:
+    """Yield a drawing session, closing its browser however the block ends.
+
+    `column` is the page width a laid-out diagram is measured in, 0 for any.
+    `script` is a Mermaid bundle in place of the pinned one.
+    """
+    # Imported here so the steps that need no page run without playwright.
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as driver:
+        shown, name = browser.launch(driver, settings)
+        try:
+            page = shown.new_page(
+                viewport={"width": (column or 1240) + 40, "height": 700}
+            )
+            browser.offline(page)
+            page.set_content(
+                f'<!doctype html><div id="o" style="width:{column or 1240}px;padding:16px"></div>'
+            )
+            page.add_script_tag(path=str(script or bundle.path(settings)))
+            packs = config.pack_files(settings)
+            page.evaluate(
+                _PACKS, [pack.data for pack in iconpack.read_all(packs.values())]
+            )
+            yield Session(page, name, settings)
+        finally:
+            shown.close()
+
+
 def render(
     items: list[Diagram],
     out_dir: Path,
@@ -108,50 +190,28 @@ def render(
     """Render each diagram once per theme into `out_dir` and return what was written.
 
     `themes` limits it to those themes. `pages` is a destination's themes, in
-    place of `render.themes`.
+    place of `render.themes`. Each entry names the browser it was drawn in.
 
     Raises:
         RenderError: Mermaid failed on a diagram.
     """
-    # Imported here so the steps that need no page run without playwright.
-    from playwright.sync_api import Error, sync_playwright
-
-    options: Mapping[str, Any] = settings.get("render")
-    packs = config.pack_files(settings)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
-    with sync_playwright() as driver:
-        shown = browser.launch(driver, settings)
-        try:
-            page = shown.new_page()
-            browser.offline(page)
-            page.set_content("<!doctype html><body></body>")
-            page.add_script_tag(path=str(bundle.path(settings)))
-            page.evaluate(_PACKS, icon_packs(packs.values()))
-            for number, item in enumerate(items):
-                groups = post.marks(item.source)
-                for theme, look in (pages or options["themes"]).items():
-                    if themes is not None and theme not in themes:
-                        continue
-                    suffix = str(look.get("icon_suffix", ""))
-                    text = post.themed(item.source, suffix, packs)
-                    mermaid = {**options["mermaid_config"], "theme": look["mermaid"]}
-                    call = [text, f"d{number}{theme}", mermaid, look["background"]]
-                    try:
-                        svg = page.evaluate(_RENDER, call)
-                    except Error as failure:
-                        raise RenderError(
-                            f"{item.name} ({theme}): {failure.message}"
-                        ) from failure
-                    if groups:
-                        svg = post.group_icons(page, svg, groups, packs, suffix)
-                    target = out_dir / f"{item.name}-{theme}.svg"
-                    svg = _stable_ids(svg, f"d{number}{theme}")
-                    svg = _trimmed(svg)
-                    target.write_text(svg, encoding="utf-8", newline="\n")
-                    written.append(
-                        {"diagram": item.name, "theme": theme, "svg": str(target)}
-                    )
-        finally:
-            shown.close()
+    with session(settings) as drawing:
+        for item in items:
+            for theme, look in (pages or settings.get("render")["themes"]).items():
+                if themes is not None and theme not in themes:
+                    continue
+                text = item.themed.get(theme, item.source)
+                svg = drawing.draw(item.name, text, theme, look)
+                target = out_dir / f"{item.name}-{theme}.svg"
+                target.write_text(svg, encoding="utf-8", newline="\n")
+                written.append(
+                    {
+                        "diagram": item.name,
+                        "theme": theme,
+                        "svg": str(target),
+                        "browser": drawing.browser,
+                    }
+                )
     return written

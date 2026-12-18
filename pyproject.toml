@@ -3,7 +3,7 @@ name = "merrow"
 version = "0.1.0"
 description = "Mermaid diagram automation for people, now updated for AI too."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "HyperI Team", email = "dev@hyperi.io" }]
@@ -65,7 +65,7 @@ packages = ["src/merrow"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py314"
+target-version = "py315"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "UP", "W", "D", "S", "TID"]

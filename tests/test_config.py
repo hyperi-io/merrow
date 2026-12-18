@@ -120,11 +120,20 @@ def test_the_installed_command_prints_a_missing_repo_as_one_line(
     [
         (["diagram", "apply", "."], "Is a directory"),
         (["diagram", "lint", "--no-render", "gone.mmd"], "gone.mmd"),
+        (["diagram", "render", "x.mmd", "--out", "o", "--destination", "tiny"], "tiny"),
     ],
-    ids=["directory", "missing_file"],
+    ids=["directory", "missing_file", "bad_destination_limit"],
 )
 def test_a_bad_path_is_one_line_and_exit_2(monkeypatch, tmp_path, capsys, argv, said):
     monkeypatch.chdir(tmp_path)
+    (tmp_path / "x.mmd").write_text("flowchart LR\n  a --> b\n", encoding="utf-8")
+    repo = tmp_path / "realm"
+    repo.mkdir()
+    (repo / "merrow.yaml").write_text(
+        "destinations:\n  tiny: {extends: page, limits: {column: -5}}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("MERROW_REFERENCES", json.dumps([str(repo)]))
     monkeypatch.setattr(sys, "argv", ["merrow", *argv])
     with pytest.raises(SystemExit) as stopped:
         run()

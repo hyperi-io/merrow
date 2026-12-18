@@ -34,19 +34,20 @@ import argparse
 import json
 import re
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
 from merrow import bundle as pinned
 from merrow import config, destination
-from merrow.browser import launch, offline
+from merrow.config import contained
 from merrow.destination import Destination
+from merrow.fence import fences, inside
 from merrow.lint import icons
 from merrow.lint.findings import finding, finding_id, unwaived
 from merrow.objects import by_class_name, library
-from merrow.profile import Profile, ProfileError, load
+from merrow.profile import Profile, load, owner
 from merrow.render import is_markdown
 
 # The standard's Colour section, byte for byte. tests/test_diagram_check.py holds the two in step.
@@ -63,24 +64,11 @@ CLASS_LINES = frozenset(
     }
 )
 
-# The standard's limits. tests/test_diagram_check.py holds the two in step. Width,
-# height and the column are the profile's.
-MIN_RATIO = 1.3
-MAX_NODES = 12
-MAX_SUBGRAPHS = 4
-EXTRA_ARROWS = 2
-MAX_NODE_ARROWS = 5
-MAX_COLOUR_CLASSES = 4
-MAX_PARTICIPANTS = 6
 
 TYPES = ("flowchart", "sequenceDiagram", "stateDiagram-v2", "erDiagram", "classDiagram")
 LEVELS = ("L0 Landscape", "L1 Context", "L2 Services", "L3 Components", "L4 Detail")
 UNCOLOURED = ("sequenceDiagram", "erDiagram", "classDiagram")
-# The canvases a screenshot is taken on.
-CANVASES = {"light": ("neutral", "#FFFFFF"), "dark": ("dark", "#1B1B1D")}
 
-# A fence opener and the first word of its info string: ```mermaid, ~~~c++, ```{mermaid} title="x".
-_FENCE = re.compile(r"^\s*(`{3,}|~{3,})[ \t]*([^\s`]*)")
 # Fences read for a text-box diagram. Terminal output goes in a `console` fence, which is not.
 _SCANNED = frozenset({"", "text", "txt", "plain", "ascii"})
 # An ASCII box top, and the box corners a directory tree never draws: light, rounded and double.
@@ -93,10 +81,12 @@ _ARROW = re.compile(r"(?<=\S)\s*(?:-{1,2}>|=>|\u2192)\s*(?=\S)")
 _UP = re.compile(r"Up: (?:\[|top of \S|L[0-4] )")
 # A markdown link with an anchor: the file part (empty for this page) and the anchor.
 _LINK_ANCHOR = re.compile(r"\]\(([^)#\s]*)#([^)\s]+)\)")
-# One arrow in a flowchart line: its source id, the arrow and its target id.
-_EDGE = re.compile(
-    r"^\s*([A-Za-z_]\w*)[\s\[\](){}>]*(?:-->|-\.->|---|-\.-|==>)(?:\|[^|]*\|)?\s*([A-Za-z_]\w*)"
-)
+# Read after quoted labels are emptied: the text in `-- text -->`, cut to leave the arrow.
+_ARROW_TEXT = re.compile(r"(?:--|==|-\.)\s[^-=.>|]*(?:-->|==>|\.->|---|===|-\.-)")
+_EDGE_ID = re.compile(r"\b\w+@(?=[-=.~<])")
+# A link between node ids. `~~~` is the invisible one that draws no line.
+_LINK = re.compile(r"(<?(?:-{2,}>|-{3,}|-\.+->|-\.+-|={2,}>|={3,}|~{3,})[xo]?)")
+_NODE_ID = re.compile(r"[A-Za-z_]\w*")
 # A line that opens its own markdown block, so a wrapped paragraph never runs into it.
 _BLOCK = ("#", "|", "```", "~~~", "- ", "* ", "> ", "*Figure", "_Figure")
 # An intro that announces the diagram instead of adding what it cannot show.
@@ -187,55 +177,42 @@ def page_blocks(path: Path) -> tuple[list[Block], list[str]]:
     if not is_markdown(path):
         return [Block(str(path), text)], []
     lines = text.splitlines()
+    found = fences(lines)
+    fenced = inside(found)
     blocks: list[Block] = []
     problems: list[str] = []
-    opener = ""
-    kind = ""
-    start = 0
-    boxed = False
-    numbers: list[int] = []
-    shown: list[str | None] = []
-    for number, line in enumerate([*lines, None], 1):
-        if not opener:
-            # A caption under an image or a table numbers a figure as one under a fence does.
-            if figure := _FIGURE.match((line or "").strip()):
-                numbers.append(int(figure[1]))
-            fence = _FENCE.match(line) if line is not None else None
-            if fence:
-                opener, kind, start, boxed = (
-                    fence.group(1),
-                    fence.group(2).strip("{}.").lower(),
-                    number,
-                    False,
+    # A caption under an image or a table numbers a figure as one under a fence does.
+    numbers = [
+        int(figure[1])
+        for index, line in enumerate(lines)
+        if index not in fenced and (figure := _FIGURE.match(line.strip()))
+    ]
+    # A generator's marker comment is not on the rendered page, so it is neither intro nor caption.
+    shown = _shown(lines, fenced)
+    for fence in found:
+        drawn = any(
+            _BOX_ART.search(line) or len(_ARROW.findall(line)) > 1
+            for line in fence.lines
+        )
+        if fence.kind in _SCANNED and drawn:
+            problems.append(
+                f"{path}:{fence.opener + 1} "
+                + finding(
+                    "text-diagram",
+                    "R1 a text diagram: draw it in Mermaid, or a numbered list when it has no branches",
                 )
-            continue
-        closer = line.strip() if line is not None else opener
-        if set(closer) != {opener[0]} or len(closer) < len(opener):
-            drawn = _BOX_ART.search(line or "") or len(_ARROW.findall(line or "")) > 1
-            if kind in _SCANNED and not boxed and drawn:
-                boxed = True
-                problems.append(
-                    f"{path}:{start} "
-                    + finding(
-                        "text-diagram",
-                        "R1 a text diagram: draw it in Mermaid, or a numbered list when it has no branches",
-                    )
-                )
-            continue
-        if kind == "mermaid":
-            # A generator's marker comment is not on the rendered page, so it is neither intro nor caption.
-            shown = shown or _shown(lines)
-            before = _paragraph(shown[: start - 1][::-1])[::-1]
-            after = _paragraph(shown[number:])
+            )
+        if fence.kind == "mermaid":
+            before = _paragraph(shown[: fence.opener][::-1])[::-1]
+            after = _paragraph(shown[fence.closer + 1 :])
             blocks.append(
                 Block(
-                    f"{path}:{start}",
-                    "\n".join(lines[start : number - 1]),
+                    f"{path}:{fence.opener + 1}",
+                    fence.body,
                     " ".join(before),
                     " ".join(after),
                 )
             )
-        opener = ""
     problems += [
         f"{block.name} {problem}"
         for block in blocks
@@ -252,16 +229,17 @@ def page_blocks(path: Path) -> tuple[list[Block], list[str]]:
     return blocks, problems
 
 
-def _shown(lines: list[str]) -> list[str | None]:
-    """``lines`` with each line of an HTML comment outside a fence as None: a renderer shows none of it."""
+def _shown(lines: list[str], fenced: set[int]) -> list[str | None]:
+    """``lines`` with each line of an HTML comment outside a fence as None: a renderer shows none of it.
+
+    ``fenced`` holds the index of every line a fence takes.
+    """
     shown: list[str | None] = []
-    opener = ""
     comment = False
-    for line in lines:
+    for index, line in enumerate(lines):
         text = line.strip()
-        if opener:
-            if set(text) == {opener[0]} and len(text) >= len(opener):
-                opener = ""
+        if index in fenced:
+            pass
         elif comment:
             comment = "-->" not in text
             shown.append(None)
@@ -270,8 +248,6 @@ def _shown(lines: list[str]) -> list[str | None]:
             comment = "-->" not in text[4:]
             shown.append(None)
             continue
-        elif fence := _FENCE.match(line):
-            opener = fence.group(1)
         shown.append(line)
     return shown
 
@@ -300,24 +276,26 @@ def _paragraph(lines: Sequence[str | None]) -> list[str]:
 
 def _h1_slug(text: str) -> str:
     """The anchor a renderer gives the page's first `# ` heading outside a fence, or "" where it has none."""
-    opener = ""
-    for line in text.splitlines():
-        if opener:
-            closer = line.strip()
-            if set(closer) == {opener[0]} and len(closer) >= len(opener):
-                opener = ""
-        elif fence := _FENCE.match(line):
-            opener = fence.group(1)
-        elif line.startswith("# "):
+    lines = text.splitlines()
+    fenced = inside(fences(lines))
+    for index, line in enumerate(lines):
+        if index not in fenced and line.startswith("# "):
             return re.sub(r"[^\w\- ]", "", line[2:].strip().lower()).replace(" ", "-")
     return ""
 
 
 def _title_anchors(path: Path, caption: str | None) -> list[str]:
-    """An Up or Down link to a page's H1 anchor: a docs site makes the H1 the page title, so the anchor does not exist."""
+    """An Up or Down link to a page's H1 anchor: a docs site makes the H1 the page title, so the anchor does not exist.
+
+    Only a Markdown page under the directory lint runs in is read, so a caption
+    can't point lint at another file on the host.
+    """
     found = []
+    here = Path.cwd()
     for target, anchor in _LINK_ANCHOR.findall(caption or ""):
         page = (path.parent / target) if target else path
+        if not (is_markdown(page) and page.is_file() and contained(here, page)):
+            continue
         try:
             slug = _h1_slug(page.read_text(encoding="utf-8-sig", errors="replace"))
         except OSError:
@@ -352,6 +330,58 @@ def split_front(source: str) -> tuple[str | None, str]:
     if end < 0 or source[end + 4 : end + 5] not in ("", "\n"):
         return source, ""
     return source[: end + 4], source[end + 5 :]
+
+
+def _statements(lines: Sequence[str]) -> list[str]:
+    """Return each Mermaid statement in ``lines``: comments dropped, quoted text emptied, split at `;`."""
+    return [
+        part.strip()
+        for line in lines
+        if not (line.startswith("%%") and not line.startswith("%%{"))
+        for part in _QUOTED.sub('""', line).split(";")
+        if part.strip()
+    ]
+
+
+def _unbracketed(text: str) -> str:
+    """Return `text` with every bracketed shape and `|label|` cut to a space, in one pass."""
+    kept: list[str] = []
+    depth, piped = 0, False
+    for char in text:
+        if char == "|" and not depth:
+            piped = not piped
+            kept.append(" ")
+        elif char in "([{" and not piped:
+            depth += 1
+        elif char in ")]}" and depth and not piped:
+            depth -= 1
+            kept.append(" " * (not depth))
+        elif not depth and not piped:
+            kept.append(char)
+    return "".join(kept)
+
+
+def _edges(statement: str) -> list[tuple[str, str]]:
+    """Return every arrow a flowchart statement draws, as (source id, target id).
+
+    A chain draws one arrow a link, and `a & b --> c` one a pair. An invisible
+    `~~~` link draws none.
+    """
+    text = re.sub(r":::[\w-]+|@", " ", _EDGE_ID.sub(" ", statement))
+    parts = _LINK.split(_ARROW_TEXT.sub(" --> ", _unbracketed(text)))
+    found: list[tuple[str, str]] = []
+    for at in range(1, len(parts) - 1, 2):
+        if parts[at].startswith("~"):
+            continue
+        sources = [w.strip() for w in parts[at - 1].split("&")]
+        targets = [w.strip() for w in parts[at + 1].split("&")]
+        found += [
+            (a, b)
+            for a in sources
+            for b in targets
+            if _NODE_ID.fullmatch(a) and _NODE_ID.fullmatch(b)
+        ]
+    return found
 
 
 def _house_style_problems(
@@ -402,7 +432,7 @@ def source_problems(
     kind, direction = diagram_type(body)
     flow = kind in ("flowchart", "graph")
     house = front is not None
-    if house and front != profile.fronts["flowchart" if flow else "other"]:
+    if house and not profile.front_passes(front, "flowchart" if flow else "other"):
         return [
             finding(
                 "frontmatter",
@@ -416,12 +446,11 @@ def source_problems(
         class_lines = house_classes
         found, house_lines = _house_style_problems(lines, profile.boundaries)
         problems += found
+    statements = _statements(
+        [line for line in lines if not line.startswith(("accTitle:", "accDescr:"))]
+    )
     if flow:
-        pairs = {
-            match.groups()
-            for line in lines
-            if (match := _EDGE.match(_QUOTED.sub("", line)))
-        }
+        pairs = {pair for line in statements for pair in _edges(line)}
         problems += [
             finding(
                 "two-way",
@@ -467,14 +496,37 @@ def source_problems(
                 "title-level", "R8 `accTitle` is not `L<n> <Level name> -- <scope>`"
             )
         )
-    if not any(line.startswith("accDescr:") for line in lines):
+    descr = next((line for line in lines if line.startswith("accDescr:")), None)
+    said = (descr or "").removeprefix("accDescr:").strip()
+    if descr is None:
         problems.append(finding("acc-descr", "R7 no `accDescr`"))
+    elif not said:
+        problems.append(finding("acc-descr", "R7 an empty `accDescr`"))
+    elif ":" in said:
+        problems.append(
+            finding("acc-descr", "R7 `accDescr` holds a colon: write plain sentences")
+        )
+    depth = deepest = 0
+    for line in lines:
+        depth += line.startswith("subgraph ") - (line == "end")
+        deepest = max(deepest, depth)
+    if deepest > profile.limits["depth"]:
+        problems.append(
+            finding(
+                "nesting",
+                f"R3 subgraphs nested {deepest} deep, limit {profile.limits['depth']:g}"
+                + _set_by(profile, "depth"),
+            )
+        )
 
-    bare = [
-        _QUOTED.sub('""', line)
-        for line in lines
-        if not line.startswith(("accTitle:", "accDescr:")) and line not in house_lines
-    ]
+    bare = _statements(
+        [
+            line
+            for line in lines
+            if not line.startswith(("accTitle:", "accDescr:"))
+            and line not in house_lines
+        ]
+    )
     if house and flow:
         bare = [_ROUNDED.sub('_[""]', line) for line in bare]
     if house and flow and profile.icon_node:
@@ -528,11 +580,13 @@ def source_problems(
             )
         )
     colours = names - {"default", "group"}
-    if len(colours) > MAX_COLOUR_CLASSES and not (house and flow):
+    most = profile.limits["colour_classes"]
+    if len(colours) > most and not (house and flow):
         problems.append(
             finding(
                 "colour-classes",
-                f"R5 {len(colours)} colour classes, limit {MAX_COLOUR_CLASSES}",
+                f"R5 {len(colours)} colour classes, limit {most:g}"
+                + _set_by(profile, "colour_classes"),
             )
         )
     if flow or kind == "stateDiagram-v2":
@@ -566,11 +620,13 @@ def source_problems(
             if (match := _MESSAGE.match(line))
             for name in match.groups()
         }
-        if len(people) > MAX_PARTICIPANTS:
+        most = profile.limits["participants"]
+        if len(people) > most:
             problems.append(
                 finding(
                     "participants",
-                    f"{len(people)} participants, limit {MAX_PARTICIPANTS}",
+                    f"{len(people)} participants, limit {most:g}"
+                    + _set_by(profile, "participants"),
                 )
             )
 
@@ -589,10 +645,19 @@ def source_problems(
                     f"R7 the caption names styling (`{found.group()}`), which goes stale when the profile changes",
                 )
             )
-        if not _CAPTION.match(block.caption):
+        shown = title.removeprefix("accTitle:").strip()
+        caption = _CAPTION.match(block.caption)
+        if not caption:
             problems.append(
                 finding(
                     "caption", "R7 no caption `*Figure N. <title>.*` under the diagram"
+                )
+            )
+        elif shown and not block.caption[caption.end() :].startswith(shown):
+            problems.append(
+                finding(
+                    "caption",
+                    f"R7 the caption's title is not the `accTitle`, `{shown}`",
                 )
             )
         elif level and level.group(1) != LEVELS[0] and not _UP.search(block.caption):
@@ -603,6 +668,26 @@ def source_problems(
                 )
             )
     return problems
+
+
+def _columns(boxes: Sequence[Mapping[str, Any]]) -> int:
+    """Return how many columns a flowchart's boxes stand in: the most one row of the page crosses.
+
+    A stacked diagram's stages each count on their own, so the widest sets it.
+    """
+    edges = [box["box"] for box in boxes]
+    return max(
+        (
+            sum(other[1] < (box[1] + box[3]) / 2 < other[3] for other in edges)
+            for box in edges
+        ),
+        default=0,
+    )
+
+
+def _set_by(profile: Profile, key: str) -> str:
+    """Return the note a finding carries when its limit is the profile's own, else ""."""
+    return f" (profile {profile.name})" if key in profile.limits_set else ""
 
 
 def layout_problems(
@@ -620,7 +705,7 @@ def layout_problems(
     problems: list[str] = []
     width, height = result["width"], result["height"]
     page, limits = where.limits, profile.limits
-    by_page, by_profile = f" (destination {where.name})", f" (profile {profile.name})"
+    by_page = f" (destination {where.name})"
     # A diagram wider than the column is scaled down to it, and its height with it.
     shown = round(height * min(1, page["column"] / max(width, 1)))
     if width > page["max_width"]:
@@ -634,39 +719,55 @@ def layout_problems(
                 f"{shown} px tall on the page, limit {page['max_height']}{by_page}",
             )
         )
-    if landscape and width < MIN_RATIO * height:
+    ratio = limits["min_ratio"]
+    if landscape and width < ratio * height:
         problems.append(
             finding(
                 "landscape",
-                f"R2 not landscape: width is {width / max(height, 1):.2f} x height, minimum {MIN_RATIO}",
+                f"R2 not landscape: width is {width / max(height, 1):.2f} x height, "
+                f"minimum {ratio:g}" + _set_by(profile, "min_ratio"),
             )
         )
-    max_nodes = limits.get("nodes", MAX_NODES)
-    max_groups = limits.get("subgraphs", MAX_SUBGRAPHS)
-    if result["nodes"] > max_nodes:
-        set_by = by_profile if "nodes" in limits else ""
-        problems.append(
-            finding("nodes", f"R3 {result['nodes']} nodes, limit {max_nodes}{set_by}")
-        )
-    if result["groups"] > max_groups:
-        set_by = by_profile if "subgraphs" in limits else ""
+    if result["nodes"] > limits["nodes"]:
         problems.append(
             finding(
-                "subgraphs", f"{result['groups']} subgraphs, limit {max_groups}{set_by}"
+                "nodes",
+                f"R3 {result['nodes']} nodes, limit {limits['nodes']:g}"
+                + _set_by(profile, "nodes"),
             )
         )
-    if result["edges"] > result["nodes"] + EXTRA_ARROWS:
+    columns = _columns(result.get("boxes", []))
+    if columns > limits["columns"]:
+        problems.append(
+            finding(
+                "columns",
+                f"R3 {columns} columns, limit {limits['columns']:g}"
+                + _set_by(profile, "columns"),
+            )
+        )
+    if result["groups"] > limits["subgraphs"]:
+        problems.append(
+            finding(
+                "subgraphs",
+                f"{result['groups']} subgraphs, limit {limits['subgraphs']:g}"
+                + _set_by(profile, "subgraphs"),
+            )
+        )
+    extra = limits["extra_arrows"]
+    if result["edges"] > result["nodes"] + extra:
         problems.append(
             finding(
                 "arrows",
-                f"{result['edges']} arrows on {result['nodes']} nodes, limit is nodes plus {EXTRA_ARROWS}",
+                f"{result['edges']} arrows on {result['nodes']} nodes, limit is nodes plus {extra:g}"
+                + _set_by(profile, "extra_arrows"),
             )
         )
-    if result["busiest"] > MAX_NODE_ARROWS:
+    if result["busiest"] > limits["node_arrows"]:
         problems.append(
             finding(
                 "node-arrows",
-                f"{result['busiest']} arrows on `{result['busiest_name']}`, limit {MAX_NODE_ARROWS}",
+                f"{result['busiest']} arrows on `{result['busiest_name']}`, "
+                f"limit {limits['node_arrows']:g}" + _set_by(profile, "node_arrows"),
             )
         )
     problems += [
@@ -707,6 +808,10 @@ def layout_problems(
         for name in result.get("wrapped", [])
     ]
     problems += [
+        finding("loose-end", f"R4 an arrow end on nothing: {end}")
+        for end in result.get("loose", [])
+    ]
+    problems += [
         finding("stray-mark", f"a mark drawn away from the diagram: {mark}")
         for mark in result.get("strays", [])
     ]
@@ -723,6 +828,7 @@ class Alignment:
         size_share: Boxes in one rank differ in width and in height by no more than this share of the larger.
         fan_share: A fan's hub sits within this share of its own height (width, top-down) of its boxes' middle.
         port_px: Arrows on one side of a box attach this close to evenly spaced points round its middle.
+        join_px: Two arrows share an unbroken run of line this long before A6 reads them as one.
     """
 
     line_px: float
@@ -730,6 +836,7 @@ class Alignment:
     size_share: float
     fan_share: float
     port_px: float
+    join_px: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -761,8 +868,8 @@ def _ranks(
 ) -> list[list[Rank]]:
     """Return each subgraph's ranks in flow order.
 
-    A subgraph flows along the axis most of its own arrows run on, else the
-    diagram's direction. A box joins a rank when its centre lies inside the
+    A subgraph flows along the axis its own arrows move furthest on, taken
+    together, else the diagram's direction. A box joins a rank when its centre lies inside the
     rank's span along the flow.
     """
     found: list[list[Rank]] = []
@@ -782,10 +889,12 @@ def _ranks(
             )
             for link in inner
         ]
-        across = sum(abs(dx) >= abs(dy) for dx, dy in steps)
+        # Arrows run one way along the flow, and both ways across it, where a fan
+        # spreads: so the flow's axis is the one their sum moves furthest on.
+        drift = [abs(sum(step[axis] for step in steps)) for axis in (0, 1)]
         along = (
-            int(2 * across < len(steps))
-            if steps
+            int(drift[1] > drift[0])
+            if steps and drift[0] != drift[1]
             else int(direction not in ("LR", "RL"))
         )
         ranks: list[list[int]] = []
@@ -933,9 +1042,12 @@ def implied_arrows(result: Mapping[str, Any]) -> list[str]:
 
     Arrows drawn on one line, as ``joins`` pairs them, make one track, and a
     track reads as an arrow from each of its sources to each of its targets.
+    An arrow the diagram draws anywhere is no finding. ``arrows`` names each
+    end by its index in ``names``, so two boxes of one label stay two.
     """
-    arrows = [tuple(pair) for pair in result.get("arrows", [])]
-    track = list(range(len(arrows)))
+    names = result.get("names")
+    ids = [tuple(pair) for pair in result.get("arrows", [])]
+    track = list(range(len(ids)))
 
     def root(i: int) -> int:
         while track[i] != i:
@@ -945,17 +1057,18 @@ def implied_arrows(result: Mapping[str, Any]) -> list[str]:
     for i, j in result.get("joins", []):
         track[root(j)] = root(i)
     tracks: dict[int, list[tuple[str, ...]]] = {}
-    for i, arrow in enumerate(arrows):
+    for i, arrow in enumerate(ids):
         tracks.setdefault(root(i), []).append(arrow)
+    drawn_ids = set(ids)
     implied: list[str] = []
-    for drawn in tracks.values():
-        sources = dict.fromkeys(source for source, _ in drawn)
-        targets = dict.fromkeys(target for _, target in drawn)
+    for members in tracks.values():
+        sources = dict.fromkeys(source for source, _ in members)
+        targets = dict.fromkeys(target for _, target in members)
         implied += [
-            f"{source} -> {target}"
+            f"{names[source] if names else source} -> {names[target] if names else target}"
             for source in sources
             for target in targets
-            if source != target and (source, target) not in drawn
+            if source != target and (source, target) not in drawn_ids
         ]
     return implied
 
@@ -992,17 +1105,15 @@ def alignment_problems(
 
 # Runs in the page. Geometry comes from the laid-out SVG, so transforms and curves are already applied.
 _MEASURE = r"""
-window.measure = async (src, cfg, id, dir) => {
-  mermaid.initialize(Object.assign({startOnLoad: false}, cfg, {securityLevel: 'strict'}));
-  let out;
-  try { out = await mermaid.render(id, src); }
-  catch (e) { return {ok: false, error: String(e).replace(/\s+/g, ' ').slice(0, 300)}; }
+window.measure = (drawn, dir, join, touch, head) => {
   const host = document.getElementById('o');
-  host.innerHTML = out.svg;
+  host.innerHTML = drawn;
   const svg = host.querySelector('svg'), vb = svg.viewBox.baseVal;
+  // Geometry in the SVG's own units, whatever CSS scales it to on the page.
+  const toUser = svg.getScreenCTM().inverse(), ctm = el => toUser.multiply(el.getScreenCTM());
   const corner = (el, m, x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(m); };
   const box = el => {
-    const b = el.getBBox(), m = el.getCTM();
+    const b = el.getBBox(), m = ctm(el);
     const c = [corner(el, m, b.x, b.y), corner(el, m, b.x + b.width, b.y),
                corner(el, m, b.x, b.y + b.height), corner(el, m, b.x + b.width, b.y + b.height)];
     return {x0: Math.min(...c.map(p => p.x)), y0: Math.min(...c.map(p => p.y)),
@@ -1037,23 +1148,24 @@ window.measure = async (src, cfg, id, dir) => {
     return [tops.length, label.querySelectorAll('br').length + 1];
   };
   const nodes = [...svg.querySelectorAll('g.node, g.icon-shape')].map(el => ({name: text(el), b: box(el), lines: lines(el), icon: el.classList.contains('icon-shape')}));
-  const groups = [...svg.querySelectorAll('g.cluster')].map(el => ({name: text(el) || '(group)', b: box(el), group: true}));
+  const groups = [...svg.querySelectorAll('g.cluster')].map(el => ({name: text(el) || '(group)', b: box(el), group: true,
+    rim: box(el.querySelector('rect') || el)}));
   const ends = nodes.concat(groups);
   const near = p => ends.reduce((best, n) => gap(p, n.b) + (n.group ? 6 : 0) < gap(p, best.b) + (best.group ? 6 : 0) ? n : best);
   const points = path => {
-    const m = path.getCTM(), n = path.getTotalLength(), out = [];
+    const m = ctm(path), n = path.getTotalLength(), out = [];
     for (let d = 0; d <= n; d += 3) { const p = path.getPointAtLength(d).matrixTransform(m); out.push([p.x, p.y]); }
     const last = path.getPointAtLength(n).matrixTransform(m); out.push([last.x, last.y]);
     return out;
   };
   // A state diagram draws its transitions as `path.transition` between `g.node` states, so the flowchart checks read it too.
   const edges = ends.length ? [...svg.querySelectorAll('path.flowchart-link, path.transition')].map(el => {
-    const p = points(el); return {p, from: near(p[0]), to: near(p[p.length - 1]), dotted: el.classList.contains('edge-pattern-dotted')};
+    const p = points(el); return {p, el, from: near(p[0]), to: near(p[p.length - 1]), dotted: el.classList.contains('edge-pattern-dotted')};
   }).filter(e => e.p.length > 2) : [];
   const name = e => e.from.name + ' -> ' + e.to.name;
   const res = {ok: true, width: Math.round(vb.width), height: Math.round(vb.height), nodes: nodes.length,
                groups: groups.length, edges: edges.length, crossings: [], through: [], overlaps: [], backward: [],
-               solid_back: [], skips: [], orphans: [], wrapped: [], boxes: [], links: [], arrows: [], joins: []};
+               solid_back: [], skips: [], orphans: [], wrapped: [], boxes: [], links: [], arrows: [], joins: [], loose: []};
   // Past the 2-line cap, or an identifier with no space broken mid-word, often at a hyphen.
   res.wrapped = nodes.filter(n => n.lines[0] > 2 || (n.lines[0] > n.lines[1] && !n.name.includes(' ')))
     .map(n => n.name + ' (' + n.lines[1] + ' written, ' + n.lines[0] + ' shown)');
@@ -1071,16 +1183,33 @@ window.measure = async (src, cfg, id, dir) => {
     res.boxes = nodes.map(n => ({name: n.name, box: [n.b.x0, n.b.y0, n.b.x1, n.b.y1].map(tenth), group: home(n), icon: n.icon}));
     res.links = edges.filter(e => !e.from.group && !e.to.group).map(e => ({from: nodes.indexOf(e.from), to: nodes.indexOf(e.to),
       ends: [e.p[0], e.p[e.p.length - 1]].map(p => p.map(tenth))}));
-    // Two arrows drawn on one line: 3 or more of one's points, 3 px apart, lie on the other. A crossing shares one.
+    // Two arrows drawn on one line: an unbroken run of one's points, 3 px apart, lies on the other for
+    // `join` px or more. Merged arrows share their line by the box they both end on, so that counts.
     const gapTo = (p, a, b) => {
       const dx = b[0] - a[0], dy = b[1] - a[1], len = dx * dx + dy * dy;
       const t = len ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len)) : 0;
       return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
     };
     const onLine = (p, q) => q.slice(1).some((b, k) => gapTo(p, q[k], b) <= 1.5);
-    res.arrows = edges.map(e => [e.from.name, e.to.name]);
+    res.arrows = edges.map(e => [ends.indexOf(e.from), ends.indexOf(e.to)]);
+    res.names = ends.map(n => n.name);
     for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) {
-      if (edges[i].p.filter(p => onLine(p, edges[j].p)).length >= 3) res.joins.push([i, j]);
+      let run = 0, longest = 0;
+      for (const p of edges[i].p) {
+        run = onLine(p, edges[j].p) ? run + 1 : 0;
+        longest = Math.max(longest, run);
+      }
+      if ((longest - 1) * 3 >= join) res.joins.push([i, j]);
+    }
+    // An arrow end on nothing: farther than `touch` px from every box and every subgraph border, or
+    // `touch` plus `head` where an arrowhead marker is drawn past the line's end.
+    const rim = (p, b) => inside(p, b, 0) ? Math.min(p[0] - b.x0, b.x1 - p[0], p[1] - b.y0, b.y1 - p[1]) : gap(p, b);
+    for (const e of edges.filter(e => e.el.classList.contains('flowchart-link'))) {
+      for (const [at, point, marker] of [['start', e.p[0], 'marker-start'], ['end', e.p[e.p.length - 1], 'marker-end']]) {
+        const drawn = e.el.getAttribute(marker), allowed = touch + (drawn && drawn !== 'none' ? head : 0);
+        const off = Math.min(...nodes.map(n => gap(point, n.b)), ...groups.map(g => rim(point, g.rim)));
+        if (off > allowed) res.loose.push(name(e) + ' ' + at + ', ' + Math.round(off) + ' px from any box or subgraph border');
+      }
     }
   }
   for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++) {
@@ -1168,76 +1297,92 @@ window.measure = async (src, cfg, id, dir) => {
 """
 
 
-def mermaid_version() -> str:
-    """Return the Mermaid version merrow's npm lock pins."""
-    return pinned.version(config.load())
-
-
 def render(
     blocks: list[Block],
-    library: Path,
-    column: int,
+    where: Destination,
     settings: Any,
+    themed: Callable[[str], Mapping[str, str]],
+    fenced: Sequence[bool],
+    script: Path | None = None,
     png: Path | None = None,
-) -> list[dict]:
-    """Lay each diagram out in a ``column`` px page and return its measurements, with screenshots under ``png``."""
-    # Imported here so the source pass runs on a host without playwright.
-    from playwright.sync_api import sync_playwright
+) -> tuple[list[dict[str, dict]], str]:
+    """Lay each diagram out as ``where`` publishes it, once a theme, and return its measurements by theme.
 
-    results: list[dict] = []
+    A fenced block, one ``fenced`` marks, goes on the page as written and its
+    renderer draws it with ``fence_config``. Any other diagram is drawn as
+    merrow renders it: ``themed`` gives the source each theme draws, and the
+    icon packs and Mermaid config are render's. ``script`` is a Mermaid bundle
+    in place of the pinned one, and ``png`` a directory for screenshots. The
+    browser's name comes back too.
+    """
+    from merrow.render import RenderError, session
+
+    results: list[dict[str, dict]] = []
     if not blocks:
-        return results
-    with sync_playwright() as driver:
-        browser = launch(driver, settings)
-        page = browser.new_page(viewport={"width": column + 40, "height": 700})
-        offline(page)
-        page.set_content(
-            f'<!doctype html><div id="o" style="width:{column}px;padding:16px"></div>'
-        )
-        page.add_script_tag(path=str(library))
+        return results, ""
+    join = alignment(settings).join_px
+    ends = settings.get("lint")["ends"]
+    with session(settings, where.limits["column"], script) as drawing:
+        page = drawing.page
         page.add_script_tag(content=_MEASURE)
-        for number, block in enumerate(blocks):
+        for block, fence in zip(blocks, fenced, strict=True):
             direction = diagram_type(block.source)[1]
-            for canvas, (theme, background) in (
-                CANVASES.items() if png else [("light", CANVASES["light"])]
-            ):
-                page.evaluate(
-                    "colour => { document.body.style.background = colour; }", background
+            measured: dict[str, dict] = {}
+            try:
+                sources = (
+                    dict.fromkeys(where.themes, block.source)
+                    if fence
+                    else themed(block.source)
                 )
-                call = [block.source, {"theme": theme}, f"d{number}{canvas}", direction]
-                result = page.evaluate("args => window.measure(...args)", call)
-                if png and result["ok"]:
+            except ValueError as error:
+                sources = {}
+                failed = f"merrow diagram apply: {error}"
+            for theme, look in where.themes.items():
+                if theme not in sources:
+                    measured[theme] = {"ok": False, "error": failed}
+                    continue
+                extra = where.fence_config if fence else None
+                try:
+                    svg = drawing.draw(block.name, sources[theme], theme, look, extra)
+                except RenderError as error:
+                    said = re.sub(r"\s+", " ", str(error))[:300]
+                    measured[theme] = {"ok": False, "error": said}
+                    continue
+                page.evaluate(
+                    "colour => { document.body.style.background = colour; }",
+                    look["background"],
+                )
+                call = [svg, direction, join, ends["touch_px"], ends["arrowhead_px"]]
+                measured[theme] = page.evaluate("args => window.measure(...args)", call)
+                if png:
                     png.mkdir(parents=True, exist_ok=True)
                     stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", block.name)
-                    page.locator("#o").screenshot(
-                        path=str(png / f"{stem}-{canvas}.png")
+                    page.locator("#o > svg").screenshot(
+                        path=str(png / f"{stem}-{theme}.png")
                     )
-            results.append(result)
-        browser.close()
-    return results
+            results.append(measured)
+    return results, drawing.browser
 
 
-def _profile_of(
-    block: Block, settings: Any, default: Profile, loaded: dict[str, Profile | None]
-) -> Profile:
-    """Return the profile whose frontmatter the diagram carries, else `default`.
+def by_theme(found: Mapping[str, Sequence[str]]) -> list[str]:
+    """Return each theme's findings once, a finding not in every theme marked with the themes it is in.
 
-    A profile that can't load here, such as one whose pack isn't built, is skipped.
-    `loaded` caches each profile by name across a run.
+    A finding a theme repeats is listed as often as the theme repeats it most.
     """
-    front = split_front(block.source)[0]
-    if front is None or front in default.fronts.values():
-        return default
-    for name in settings.get("profiles") or {}:
-        if name not in loaded:
-            try:
-                loaded[name] = load(settings, name)
-            except ProfileError, FileNotFoundError:
-                loaded[name] = None
-        candidate = loaded[name]
-        if candidate and front in candidate.fronts.values():
-            return candidate
-    return default
+    merged: dict[str, dict[str, int]] = {}
+    for theme, problems in found.items():
+        for problem in problems:
+            counts = merged.setdefault(problem, {})
+            counts[theme] = counts.get(theme, 0) + 1
+    listed: list[str] = []
+    for problem, counts in merged.items():
+        shown = (
+            problem
+            if len(counts) == len(found)
+            else f"{problem} ({', '.join(counts)} only)"
+        )
+        listed += [shown] * max(counts.values())
+    return listed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1285,29 +1430,44 @@ def main(argv: list[str] | None = None) -> int:
     chosen = (
         [default] * len(blocks)
         if args.profile
-        else [_profile_of(block, settings, default, loaded) for block in blocks]
+        else [
+            owner(settings, split_front(block.source)[0], default, loaded)
+            for block in blocks
+        ]
     )
-    measured: list[dict | None] = [None] * len(blocks)
+    patterns = [re.compile(p) for p in settings.get("lint")["icon_refs"]]
+    by_ref = by_class_name(library(settings))
+    object_names = frozenset(by_ref)
+    # A block with a caption is a fence on a Markdown page, not a `.mmd` file.
+    fenced = [
+        block.caption is not None
+        and not where.images(any(p.search(block.source) for p in patterns))
+        for block in blocks
+    ]
+    measured: list[dict[str, dict] | None] = [None] * len(blocks)
     how = "source only, not rendered"
     if not args.no_render:
-        script = args.mermaid or pinned.path(settings)
-        column = where.limits["column"]
-        measured[:] = render(blocks, script, column, settings, args.png)
+        # Imported here: apply reads this module's source helpers.
+        from merrow.apply import Looks
+
+        looks = Looks(settings, where.themes, by_ref, default)
+        found, browser = render(
+            blocks, where, settings, looks.themed, fenced, args.mermaid, args.png
+        )
+        measured[:] = found
+        drawn_with = (
+            args.mermaid.name if args.mermaid else f"Mermaid {pinned.version(settings)}"
+        )
         how = (
-            f"rendered with {args.mermaid.name}"
-            if args.mermaid
-            else f"rendered with Mermaid {mermaid_version()}"
+            f"rendered with {drawn_with} in {browser}, themes {', '.join(where.themes)}"
         )
 
-    patterns = [re.compile(p) for p in settings.get("lint")["icon_refs"]]
     known = icons.known_keys(config.pack_files(settings).values())
-    object_names = frozenset(by_class_name(library(settings)))
     aligned = alignment(settings)
     report: list[Verdict] = []
-    for block, result, profile in zip(blocks, measured, chosen, strict=True):
+    for block, results, profile in zip(blocks, measured, chosen, strict=True):
         problems = source_problems(block, CLASS_LINES, profile, object_names)
         has_icon = any(pattern.search(block.source) for pattern in patterns)
-        # A block with a caption is a fence on a Markdown page, not a `.mmd` file.
         if block.caption is not None and where.images(has_icon):
             why = (
                 "a Mermaid fence: this destination draws no Mermaid"
@@ -1328,10 +1488,16 @@ def main(argv: list[str] | None = None) -> int:
             )
             for key in icons.unresolved(block.source, patterns, known)
         ]
-        if result:
+        result = next(iter(results.values()), None) if results else None
+        if results:
             kind, direction = diagram_type(block.source)
-            problems += layout_problems(result, where, profile, kind in _LANDSCAPE)
-            problems += alignment_problems(result, direction, aligned)
+            problems += by_theme(
+                {
+                    theme: layout_problems(drawn, where, profile, kind in _LANDSCAPE)
+                    + alignment_problems(drawn, direction, aligned)
+                    for theme, drawn in results.items()
+                }
+            )
         kept = unwaived(problems, profile.waive)
         warned = [problem for problem in kept if finding_id(problem) in profile.warn]
         report.append(Verdict(block.name, unwaived(kept, profile.warn), result, warned))

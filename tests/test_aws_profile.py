@@ -260,9 +260,8 @@ def test_a_dark_theme_takes_the_dark_slide_and_ink(settings):
         profile.load(settings, "house"),
         profile.load(settings, "house", "dark"),
     )
-    assert replace(house_dark, fronts=house.fronts) == house, (
-        "house dark moves icons only"
-    )
+    swapped = replace(house_dark, fronts=house.fronts, older_fronts=house.older_fronts)
+    assert swapped == house, "house dark moves icons only"
 
 
 def test_no_profile_puts_angle_brackets_in_its_css(settings):

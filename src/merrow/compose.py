@@ -66,6 +66,15 @@ def _merged(crossing: Mapping[tuple[str, str], list[Edge]]) -> list[Edge]:
     return edges
 
 
+def _free(wanted: str, taken: set[str]) -> str:
+    """Return `wanted`, or it with a number added, so it names nothing in `taken`."""
+    found, number = wanted, 2
+    while found in taken:
+        found, number = f"{wanted}-{number}", number + 1
+    taken.add(found)
+    return found
+
+
 def stages(graph: Graph, max_ranks: int, title: str) -> Layout:
     """Return the graph as pattern B when its chain runs past `max_ranks`, else LR.
 
@@ -80,7 +89,8 @@ def stages(graph: Graph, max_ranks: int, title: str) -> Layout:
     count = max(rank.values()) + 1
     stage_count = math.ceil(count / max_ranks)
     size = math.ceil(count / stage_count)
-    stage_ids = [f"stage-{n}" for n in range(1, stage_count + 1)]
+    taken = {node.id for node in graph.nodes} | {group.id for group in graph.groups}
+    stage_ids = [_free(f"stage-{n}", taken) for n in range(1, stage_count + 1)]
     stage = {unit: stage_ids[r // size] for unit, r in rank.items()}
     top = _outermost(graph)
 

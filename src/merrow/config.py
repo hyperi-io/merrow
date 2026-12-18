@@ -51,6 +51,11 @@ def data_file(settings: Any, relative: str) -> Path:
     raise FileNotFoundError(f"{relative} is in no reference repo and not in merrow")
 
 
+def contained(root: Path, path: Path) -> bool:
+    """Return whether `path` lies under `root`, once both are resolved."""
+    return path.resolve().is_relative_to(root.resolve())
+
+
 def cache_dir(settings: Any) -> Path:
     """Return the download and tool cache: `cache_dir` if set, else scalo's."""
     configured = settings.get("cache_dir")

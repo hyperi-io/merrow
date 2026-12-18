@@ -7,8 +7,9 @@ from http.server import SimpleHTTPRequestHandler
 import pytest
 from typer.testing import CliRunner
 
-from merrow import config, destination, render
+from merrow import MerrowError, config, destination, iconpack, post, render
 from merrow.cli import app, run
+from merrow.lint import icons
 
 ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>'
 
@@ -29,14 +30,27 @@ def test_markdown_yields_each_mermaid_fence_and_mmd_yields_the_file(tmp_path):
     assert next(render.diagrams(page)).source.startswith("flowchart LR")
 
 
-def test_only_iconify_packs_are_registered(tmp_path):
-    aws = {"prefix": "aws", "icons": {}}
+def test_only_iconify_packs_are_read_and_a_group_pack_swaps_nothing(tmp_path):
+    aws = {
+        "prefix": "aws",
+        "icons": {"s3": {"body": "<g/>"}, "s3-dark": {"body": "<g/>"}},
+        "aliases": {"bucket": {"parent": "s3"}, "old": {"parent": "bucket"}},
+    }
     (tmp_path / "aws.json").write_text(json.dumps(aws), encoding="utf-8")
     (tmp_path / "aws-groups.json").write_text(
         json.dumps({"light": []}), encoding="utf-8"
     )
-    assert render.icon_packs(sorted(tmp_path.glob("*.json"))) == [aws]
-    assert render.icon_packs([]) == []
+    packs = sorted(tmp_path.glob("*.json"))
+    assert [pack.data for pack in iconpack.read_all(packs)] == [aws]
+    assert iconpack.read_all([]) == []
+    assert icons.known_keys(packs) == {"aws:s3", "aws:s3-dark", "aws:bucket", "aws:old"}
+    by_prefix = {path.stem: path for path in packs}
+    source = 'a@{ icon: "aws:s3" }\nb@{ icon: "aws-groups:x" }'
+    swapped = post.themed(source, "-dark", by_prefix)
+    assert swapped == 'a@{ icon: "aws:s3-dark" }\nb@{ icon: "aws-groups:x" }'
+    (tmp_path / "bad.json").write_text("{", encoding="utf-8")
+    with pytest.raises(MerrowError, match="bad.json is not a JSON icon pack"):
+        iconpack.read_all([tmp_path / "bad.json"])
 
 
 def test_render_writes_one_svg_per_theme_with_local_icons(tmp_path, monkeypatch):
@@ -68,7 +82,11 @@ def test_render_writes_one_svg_per_theme_with_local_icons(tmp_path, monkeypatch)
 
     themes = settings.get("render")["themes"]
     assert [w["theme"] for w in written] == list(themes)
-    render.render(list(render.diagrams(source)), tmp_path / "again", settings)
+    first = tmp_path / "c.mmd"
+    first.write_text("flowchart LR\n  x --> y\n", encoding="utf-8")
+    # Second in a batch, the diagram renders the bytes it renders alone.
+    batch = [*render.diagrams(first), *render.diagrams(source)]
+    render.render(batch, tmp_path / "again", settings)
     for entry in written:
         name = f"d-{entry['theme']}.svg"
         svg = (tmp_path / "out" / name).read_text(encoding="utf-8")
@@ -157,3 +175,99 @@ def test_diagram_render_draws_each_theme_in_its_own_look(tmp_path, monkeypatch, 
         hexed = look["background"].lstrip("#")
         rgb = ", ".join(str(int(hexed[i : i + 2], 16)) for i in (0, 2, 4))
         assert f"stroke:rgb({rgb})" in svg, f"{theme} halo is its page"
+
+
+PLAIN = """profiles:
+  plain:
+    extends: house
+    front:
+      flowchart: |-
+        ---
+        config:
+          theme: base
+        ---
+"""
+
+
+def test_diagram_render_keeps_the_profile_a_diagram_carries(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    repo = tmp_path / "realm"
+    repo.mkdir()
+    (repo / "merrow.yaml").write_text(PLAIN, encoding="utf-8")
+    monkeypatch.setenv("MERROW_REFERENCES", json.dumps([str(repo)]))
+    flows = {
+        "plain": "---\nconfig:\n  theme: base\n---\nflowchart LR\n  a --> b\n",
+        "house": "%% merrow:begin\n%% merrow:end\nflowchart LR\n  a --> b\n",
+    }
+    for name, text in flows.items():
+        (tmp_path / f"{name}.mmd").write_text(text, encoding="utf-8")
+    command = ["diagram", "render", "plain.mmd", "house.mmd", "--out", "out"]
+    result = CliRunner().invoke(app, command)
+    assert result.exit_code == 0, result.output
+    for theme in ("light", "dark"):
+        plain = (tmp_path / "out" / f"plain-{theme}.svg").read_text(encoding="utf-8")
+        house = (tmp_path / "out" / f"house-{theme}.svg").read_text(encoding="utf-8")
+        assert "letter-spacing:-0.01em" in house, "house takes the house look"
+        assert "letter-spacing:-0.01em" not in plain, "plain keeps its own look"
+
+
+def test_diagram_render_refuses_two_diagrams_of_one_name(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "demo.md").write_text(
+        "```mermaid\nflowchart LR\n  a --> b\n```\n", encoding="utf-8"
+    )
+    (tmp_path / "demo-1.mmd").write_text("flowchart LR\n  c --> d\n", encoding="utf-8")
+    command = ["diagram", "render", "demo.md", "demo-1.mmd", "--out", "out"]
+    result = CliRunner().invoke(app, command)
+    assert result.exit_code == 2
+    assert "both write demo-1" in result.output
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_group_icon_puts_nothing_that_runs_or_reaches_out_in_the_page(
+    tmp_path, monkeypatch, site
+):
+    root, base = site
+    monkeypatch.chdir(tmp_path)
+    packs = tmp_path / "packs"
+    packs.mkdir()
+    body = (
+        f"<style>@import url({base}/a.css);</style>"
+        f'<image href="{base}/b.png" onerror="alert(1)" width="8" height="8"/>'
+        '<rect width="8" height="8" onclick="alert(2)" style="fill:red"/>'
+        "<script>alert(3)</script><foreignObject><div>x</div></foreignObject>"
+        f'<embed src="{base}/c"/><object data="{base}/d"/>'
+    )
+    pack = {"prefix": "demo", "icons": {"box": {"body": body, "width": 8, "height": 8}}}
+    (packs / "demo.json").write_text(json.dumps(pack), encoding="utf-8")
+    monkeypatch.setenv("MERROW_PACKS_DIR", str(packs))
+    source = tmp_path / "g.mmd"
+    source.write_text(
+        'flowchart LR\n  subgraph grp["Group"]\n    a --> b\n  end\n'
+        "  %% merrow:group-icon grp demo:box\n",
+        encoding="utf-8",
+    )
+    requests: list[str] = []
+    original = SimpleHTTPRequestHandler.log_message
+    monkeypatch.setattr(
+        SimpleHTTPRequestHandler,
+        "log_message",
+        lambda self, *args: requests.append(self.path) or original(self, *args),
+    )
+    [first, *_] = render.render(
+        list(render.diagrams(source)), tmp_path / "o", config.load()
+    )
+    svg = (tmp_path / "o" / f"g-{first['theme']}.svg").read_text(encoding="utf-8")
+    assert "fill:red" in svg, "the artwork stays"
+    for gone in (
+        "onerror",
+        "onclick",
+        "<script",
+        "<style>@import",
+        "foreignObject><div",
+        "<embed",
+        "<object",
+        base,
+    ):
+        assert gone not in svg, gone
+    assert requests == []

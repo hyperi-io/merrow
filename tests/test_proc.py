@@ -1,5 +1,6 @@
 """Running the tools merrow drives: exit codes and timeouts come back, never raise."""
 
+import subprocess
 import sys
 import time
 
@@ -30,3 +31,11 @@ def test_run_returns_every_outcome(code, timeout, returncode, tail_has):
     assert result.returncode == returncode
     for text in tail_has:
         assert text in proc.tail(result)
+
+
+def test_stopping_a_tool_that_already_exited_is_no_error():
+    with subprocess.Popen(
+        [sys.executable, "-c", "pass"], start_new_session=True
+    ) as done:
+        done.wait()
+    proc._stop(done)

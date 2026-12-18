@@ -33,6 +33,14 @@ def pinned(site, tmp_path, monkeypatch):
     root, base = site
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MERROW_CACHE_DIR", str(tmp_path / "cache"))
+    # The test site is plain HTTP on the loopback, which a real download refuses.
+    repo = tmp_path / "realm"
+    repo.mkdir()
+    (repo / "merrow.yaml").write_text(
+        "limits: {download_schemes: [http, https], private_hosts: true}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("MERROW_REFERENCES", json.dumps([str(repo)]))
 
     def pin(data: bytes, claimed: bytes | None = None) -> None:
         (root / "mermaid.tgz").write_bytes(data)

@@ -14,7 +14,7 @@ from collections.abc import Mapping
 
 from merrow.convert import opc
 from merrow.graph import Box, Edge, Graph, Group, Node, nest_by_bounds
-from merrow.read import Drawing, skipper
+from merrow.read import Drawing, options, skipper
 
 A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 P = "http://schemas.openxmlformats.org/presentationml/2006/main"
@@ -90,9 +90,7 @@ def read_slide(number: int, slide: ET.Element, rules: Mapping[str, object]) -> D
     shapes: list[tuple[str, ET.Element, Box]] = []
     connectors: list[ET.Element] = []
     _walk(tree, _IDENTITY, shapes, connectors)
-    optional_dash = {
-        d.strip() for d in str(rules.get("optional_dash", "")).split(",") if d.strip()
-    }
+    optional_dash = options(rules, "optional_dash")
     placeholder = skipper(rules.get("skip_labels"))
 
     labelled = {}
@@ -136,11 +134,24 @@ def read_slide(number: int, slide: ET.Element, rules: Mapping[str, object]) -> D
             continue
         dash = connector.find("p:spPr/a:ln/a:prstDash", NS)
         is_optional = dash is not None and dash.get("val") in optional_dash
-        result.graph.edges.append(Edge(source, target, None, is_optional))
+        # DrawingML draws `headEnd` at the line's start and `tailEnd` at its end.
+        head, tail = (
+            _arrowhead(connector.find(f"p:spPr/a:ln/a:{end}", NS))
+            for end in ("headEnd", "tailEnd")
+        )
+        if head and not tail:
+            source, target = target, source
+        directed = head or tail
+        result.graph.edges.append(Edge(source, target, None, is_optional, directed))
     return result
 
 
-def _slide_parts(deck: zipfile.ZipFile) -> list[str]:
+def _arrowhead(end: ET.Element | None) -> bool:
+    """Return whether a line end draws an arrowhead: a `type` other than `none`."""
+    return end is not None and end.get("type", "none") != "none"
+
+
+def _slide_parts(deck: zipfile.ZipFile, part_bytes: int) -> list[str]:
     """Return the slide parts in deck order: the order `ppt/presentation.xml` lists them.
 
     A deck whose presentation lists none falls back to the slide file numbers.
@@ -152,8 +163,8 @@ def _slide_parts(deck: zipfile.ZipFile) -> list[str]:
     by_number = sorted(names, key=lambda n: int(re.sub(r"\D", "", n)))
     if "ppt/presentation.xml" not in deck.namelist():
         return by_number
-    rels = opc.relationships(deck, "ppt/presentation.xml")
-    listed = opc.xml(deck, "ppt/presentation.xml").iter(f"{{{P}}}sldId")
+    rels = opc.relationships(deck, "ppt/presentation.xml", part_bytes)
+    listed = opc.xml(deck, "ppt/presentation.xml", part_bytes).iter(f"{{{P}}}sldId")
     ordered = [rels.get(slide.get(R_ID, ""), "") for slide in listed]
     missing = [part or "(no relationship)" for part in ordered if part not in names]
     if missing:
@@ -166,13 +177,14 @@ def slides(data: bytes, rules: Mapping[str, object]) -> list[Drawing]:
 
     Raises:
         ValueError: The bytes are not a PPTX package, a slide is not XML, or a part is
-            over the size cap.
+            over `part_bytes`.
     """
+    part_bytes = int(str(rules["part_bytes"]))
     with (
         opc.bad_package("PPTX"),
         zipfile.ZipFile(io.BytesIO(data)) as deck,
     ):
         return [
-            read_slide(i, opc.xml(deck, n), rules)
-            for i, n in enumerate(_slide_parts(deck), 1)
+            read_slide(i, opc.xml(deck, n, part_bytes), rules)
+            for i, n in enumerate(_slide_parts(deck, part_bytes), 1)
         ]

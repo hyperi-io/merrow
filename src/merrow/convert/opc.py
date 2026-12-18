@@ -12,9 +12,6 @@ from pathlib import PurePosixPath
 
 _REL = "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"
 
-# The default cap on one part, the size `limits.member_bytes` caps a download's file at.
-MAX_PART_BYTES = 5_000_000
-
 
 @contextlib.contextmanager
 def bad_package(kind: str) -> Generator[None]:
@@ -29,7 +26,7 @@ def bad_package(kind: str) -> Generator[None]:
         raise ValueError(f"a {kind} part is not XML: {error}") from error
 
 
-def read(package: zipfile.ZipFile, part: str, limit: int = MAX_PART_BYTES) -> bytes:
+def read(package: zipfile.ZipFile, part: str, limit: int) -> bytes:
     """Return a part's bytes.
 
     Raises:
@@ -42,7 +39,7 @@ def read(package: zipfile.ZipFile, part: str, limit: int = MAX_PART_BYTES) -> by
     return package.read(part)
 
 
-def xml(package: zipfile.ZipFile, part: str, limit: int = MAX_PART_BYTES) -> ET.Element:
+def xml(package: zipfile.ZipFile, part: str, limit: int) -> ET.Element:
     """Return a part parsed as XML.
 
     Raises:
@@ -67,13 +64,17 @@ def resolve(part: str, target: str) -> str:
     return "/".join(resolved)
 
 
-def relationships(package: zipfile.ZipFile, part: str) -> dict[str, str]:
-    """Return a part's relationship ids mapped to the parts they name, or none."""
+def relationships(package: zipfile.ZipFile, part: str, limit: int) -> dict[str, str]:
+    """Return a part's relationship ids mapped to the parts they name, or none.
+
+    Raises:
+        ValueError: The relationships part is over `limit` bytes uncompressed.
+    """
     path = PurePosixPath(part)
     rels = f"{path.parent}/_rels/{path.name}.rels"
     if rels not in package.namelist():
         return {}
     return {
         rel.get("Id", ""): resolve(part, rel.get("Target", ""))
-        for rel in xml(package, rels).iter(_REL)
+        for rel in xml(package, rels, limit).iter(_REL)
     }

@@ -11,8 +11,10 @@ Mermaid bundle. The rest of the render pass runs by hand.
 """
 
 import dataclasses
+import json
 import re
 import time
+from http.server import SimpleHTTPRequestHandler
 from pathlib import Path
 
 import pytest
@@ -85,7 +87,8 @@ def test_the_render_bundle_is_the_version_merrows_lock_pins():
         encoding="utf-8"
     )
     assert (
-        f'"node_modules/mermaid": {{\n      "version": "{dc.mermaid_version()}"' in lock
+        f'"node_modules/mermaid": {{\n      "version": "{bundle.version(config.load())}"'
+        in lock
     )
 
 
@@ -110,13 +113,14 @@ def test_every_diagram_on_merrows_own_pages_passes_the_source_pass(path, count):
 @pytest.mark.parametrize(
     ("row", "limit"),
     [
-        ("Proportion", dc.MIN_RATIO),
+        ("Proportion", PROFILE.limits["min_ratio"]),
         ("Rendered height", PAGE.limits["max_height"]),
         ("Natural width (SVG `viewBox`)", PAGE.limits["max_width"]),
-        ("Nodes", dc.MAX_NODES),
-        ("Subgraphs", dc.MAX_SUBGRAPHS),
-        ("Arrows", dc.EXTRA_ARROWS),
-        ("Arrows on one node", dc.MAX_NODE_ARROWS),
+        ("Nodes", PROFILE.limits["nodes"]),
+        ("Columns", PROFILE.limits["columns"]),
+        ("Subgraphs", PROFILE.limits["subgraphs"]),
+        ("Arrows", PROFILE.limits["extra_arrows"]),
+        ("Arrows on one node", PROFILE.limits["node_arrows"]),
     ],
 )
 def test_a_limit_matches_the_standards_layout_table(row, limit):
@@ -130,8 +134,9 @@ def test_a_limit_matches_the_standards_layout_table(row, limit):
 @pytest.mark.parametrize(
     ("phrase", "limit"),
     [
-        (r"(\d+) colour classes or fewer", dc.MAX_COLOUR_CLASSES),
-        (r"(\d+) participants or fewer", dc.MAX_PARTICIPANTS),
+        (r"(\d+) colour classes or fewer", PROFILE.limits["colour_classes"]),
+        (r"(\d+) participants or fewer", PROFILE.limits["participants"]),
+        (r"Subgraphs \| \d+, nested (\d+) deep", PROFILE.limits["depth"]),
     ],
 )
 def test_a_limit_matches_the_standards_prose(phrase, limit):
@@ -199,6 +204,23 @@ def test_a_diagram_to_the_standard_has_no_source_problems(caption):
         ('sources["Sources"]', 'class["Sources"]', "a reserved word as a node id"),
         ('sources["Sources"]', 'sources["Env &#123;x&#125;"]', "an HTML entity"),
         (DEFAULT, "\n    ".join(sorted(CLASS_LINES)), "R5 6 colour classes"),
+        (DEFAULT, f"a --> b; style a fill:#f00\n    {DEFAULT}", "R9 `style`"),
+        (
+            "Sources publish to a topic and the loader writes tables.",
+            "",
+            "R7 an empty `accDescr`",
+        ),
+        (
+            "Sources publish to a topic",
+            "Sources: publish to a topic",
+            "R7 `accDescr` holds a colon",
+        ),
+        (
+            DEFAULT,
+            'subgraph a["A"]\n    subgraph b["B"]\n    subgraph c["C"]\n    x["X"]\n'
+            f"    end\n    end\n    end\n    {DEFAULT}",
+            "R3 subgraphs nested 3 deep, limit 2",
+        ),
     ],
 )
 def test_a_source_fault_is_named(old, new, said):
@@ -212,7 +234,25 @@ PAIR = '\n    apps["Apps"] -->|logs| logs[("Logs")]'
 
 
 @pytest.mark.parametrize(
-    ("extra", "chain"), [("", False), (PAIR, False), (CHAIN, True)]
+    ("extra", "chain"),
+    [
+        ("", False),
+        (PAIR, False),
+        (CHAIN, True),
+        ('\n    topic --> loader["Loader"] --> store[("Store")]', True),
+        ('\n    loader@{ icon: "starter:server" }\n    topic --> loader', True),
+        ("\n    topic e1@--> loader", True),
+        ("\n    topic ~~~ loader", False),
+    ],
+    ids=[
+        "one_pair",
+        "two_pairs",
+        "chain",
+        "chained_arrows",
+        "icon_node",
+        "edge_id",
+        "pin",
+    ],
 )
 def test_tb_draws_two_rows_but_never_a_chain(extra, chain):
     source = GOOD.replace("flowchart LR", "flowchart TB").replace(
@@ -224,8 +264,13 @@ def test_tb_draws_two_rows_but_never_a_chain(extra, chain):
 
 @pytest.mark.parametrize(
     "label",
-    ['sources["a == b"]', 'sources["f((x)) <--> g{{y}}"]', 'sources["style guide"]'],
-    ids=["equals", "brackets", "a_word_that_is_a_keyword"],
+    [
+        'sources["a == b"]',
+        'sources["f((x)) <--> g{{y}}"]',
+        'sources["style guide"]',
+        'sources["Sources"]\n    %% a == b, style x fill:#f00',
+    ],
+    ids=["equals", "brackets", "a_word_that_is_a_keyword", "a_comment"],
 )
 def test_quoted_label_text_is_never_read_as_syntax(label):
     assert _problems(GOOD.replace('sources["Sources"]', label)) == []
@@ -269,12 +314,18 @@ def test_the_standard_shows_the_house_profiles_generated_blocks():
 
 
 ICON_NODE = 'topic@{ icon: "aws:amazon-msk", label: "Kafka", pos: "b", h: 48 }'
+# The house block before balanced placement and hidden blank labels, as the
+# standard printed it.
+PREVIOUS = HOUSE.replace(
+    "    nodePlacementStrategy: BRANDES_KOEPF\n    nodePlacementAlignment: BALANCED\n",
+    "",
+).replace("    span.edgeLabel:empty{display:none}\n", "")
 
 
 @pytest.mark.parametrize(
     "source",
-    [HOUSE, OTHER, HOUSE.replace('topic[("<b>Kafka</b>")]', ICON_NODE)],
-    ids=["flowchart", "sequence", "icon-node"],
+    [HOUSE, OTHER, HOUSE.replace('topic[("<b>Kafka</b>")]', ICON_NODE), PREVIOUS],
+    ids=["flowchart", "sequence", "icon-node", "previous_block"],
 )
 def test_a_house_diagram_has_no_source_problems(source):
     assert _problems(source) == []
@@ -301,6 +352,10 @@ def test_a_house_diagram_has_no_source_problems(source):
         ),
         (
             "---\nconfig:\n  theme: base\n" + GOOD,
+            "R9 frontmatter that is not the house block",
+        ),
+        (
+            PREVIOUS.replace("look: neo", "look: classic"),
             "R9 frontmatter that is not the house block",
         ),
         (
@@ -433,8 +488,17 @@ def test_a_sequence_fault_is_named(source, said):
         ("bridge --> vec\n    vec -->|ack| bridge", True),
         ('intake["Intake"] --> vec["Vector"]\n    vec -.-> reply["Return"]', False),
         ('read["demo.main-x"] --> write["Write"]', False),
+        ("bridge --> vec --> bridge", True),
+        ("bridge & tap --> vec\n    vec --> tap", True),
     ],
-    ids=["dotted_back", "labelled_back", "split_boxes", "dots_in_a_label"],
+    ids=[
+        "dotted_back",
+        "labelled_back",
+        "split_boxes",
+        "dots_in_a_label",
+        "one_chain",
+        "ampersand",
+    ],
 )
 def test_arrows_both_ways_between_one_pair_are_named(arrows, flagged):
     source = GOOD.replace("flowchart LR", f"flowchart LR\n    {arrows}", 1)
@@ -556,6 +620,11 @@ def test_an_uncoloured_box_and_six_participants_are_allowed():
             "*Figure 2. L2 Services -- Pipeline.* Up: the overview.",
             "R8 the caption's `Up:` names no parent",
         ),
+        (
+            "Pipeline writes every event through one loader.",
+            CAPTION.replace("-- Pipeline", "-- Loader"),
+            "R7 the caption's title is not the `accTitle`",
+        ),
     ],
     ids=[
         "intro_announces",
@@ -566,6 +635,7 @@ def test_an_uncoloured_box_and_six_participants_are_allowed():
         "no_caption",
         "no_up_link",
         "up_names_nothing",
+        "caption_title",
     ],
 )
 def test_a_wrapper_fault_is_named(intro, caption, said):
@@ -613,7 +683,7 @@ def test_the_top_level_needs_no_up_link():
         _problems(
             top,
             "Acme sells three products on one data plane.",
-            "*Figure 1. L0 Landscape -- Acme.*",
+            "*Figure 1. L0 Landscape -- Pipeline.*",
         )
         == []
     )
@@ -813,6 +883,13 @@ def test_a_diagram_inside_the_limits_has_no_layout_problems():
         )
         == []
     )
+    # Three stacked stages of 4 boxes stand in 4 columns, however they line up.
+    stages = [
+        {"box": [x + 30 * row, 100 * row, x + 30 * row + 100, 100 * row + 60]}
+        for row in range(3)
+        for x in range(0, 800, 200)
+    ]
+    assert dc.layout_problems(MEASURED | {"boxes": stages}, PAGE, PROFILE) == []
 
 
 @pytest.mark.parametrize(
@@ -852,6 +929,10 @@ def test_a_diagram_inside_the_limits_has_no_layout_problems():
         (
             {"strays": ["a blank arrow label at 6, 14"]},
             "[stray-mark] a mark drawn away from the diagram: a blank arrow label at 6, 14",
+        ),
+        (
+            {"boxes": [{"box": [x, 0, x + 100, 60]} for x in range(0, 1200, 200)]},
+            "[columns] R3 6 columns, limit 5",
         ),
     ],
 )
@@ -919,7 +1000,12 @@ def test_a_limit_is_the_destinations_or_the_profiles_and_says_which(
     limits, node_limits, said
 ):
     where = dataclasses.replace(PAGE, limits=limits)
-    dense = dataclasses.replace(PROFILE, name="dense", limits=node_limits)
+    dense = dataclasses.replace(
+        PROFILE,
+        name="dense",
+        limits={**PROFILE.limits, **node_limits},
+        limits_set=frozenset(node_limits),
+    )
     assert dc.layout_problems(WIDE, where, dense) == said
 
 
@@ -966,9 +1052,19 @@ def test_a_byte_order_mark_is_not_part_of_the_diagram(tmp_path, monkeypatch):
     assert dc.diagram_type(block.source)[0] == "flowchart"
 
 
-def test_a_long_whitespace_run_is_read_in_linear_time():
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "a" + " " * 100_000 + "b",
+        "a -- " + " " * 100_000 + "b",
+        "a" + "[" * 50_000 + "]" * 50_000,
+        "a -- " * 30_000,
+    ],
+    ids=["spaces", "arrow_text", "nested_brackets", "open_arrow_texts"],
+)
+def test_a_long_statement_is_read_in_linear_time(statement):
     start = time.perf_counter()
-    assert dc._EDGE.match("a" + " " * 100_000 + "b") is None
+    dc._edges(statement)
     assert time.perf_counter() - start < 1
 
 
@@ -981,37 +1077,42 @@ def test_a_path_that_cannot_be_read_is_named_not_a_traceback(
     assert capsys.readouterr().err.startswith(f"merrow: {name}: ")
 
 
-def test_the_render_page_is_offline_before_any_content_goes_in(monkeypatch):
-    calls: list[str] = []
-
-    class Recorder:
-        def __getattr__(self, name):
-            return lambda *args, **kwargs: calls.append(name) or {"ok": True}
-
-        def new_page(self, **kwargs):
-            return self
-
-    class Driver:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-    recorder = Recorder()
-    monkeypatch.setattr("playwright.sync_api.sync_playwright", Driver)
-    monkeypatch.setattr(dc, "launch", lambda driver, settings: recorder)
-    monkeypatch.setattr(dc, "offline", lambda page: calls.append("offline"))
-    dc.render([dc.Block("b", GOOD)], Path("mermaid.js"), 600, {})
-    assert calls.index("offline") < calls.index("set_content")
+def test_lint_reaches_no_network(tmp_path, monkeypatch, site):
+    root, base = site
+    (root / "beacon.png").write_bytes(b"x")
+    monkeypatch.chdir(tmp_path)
+    Path("beacon.mmd").write_text(
+        f'flowchart LR\n  a["<img src={base}/beacon.png>"] --> b\n', encoding="utf-8"
+    )
+    requests: list[str] = []
+    original = SimpleHTTPRequestHandler.log_message
+    monkeypatch.setattr(
+        SimpleHTTPRequestHandler,
+        "log_message",
+        lambda self, *args: requests.append(self.path) or original(self, *args),
+    )
+    dc.main(["beacon.mmd"])
+    assert requests == []
 
 
-def test_a_page_with_no_diagrams_starts_no_browser(monkeypatch):
-    def refuse(*args):
-        raise AssertionError("a browser started")
+def test_a_page_with_no_diagrams_starts_no_browser():
+    # Settings with nothing in them would fail any browser start.
+    assert dc.render([], PAGE, {}, dict, []) == ([], "")
 
-    monkeypatch.setattr(dc, "launch", refuse)
-    assert dc.render([], Path("mermaid.js"), 600, {}) == []
+
+def _as_written(source):
+    return dict.fromkeys(PAGE.themes, source)
+
+
+def _rendered(layouts):
+    found, _ = dc.render(
+        [dc.Block(name, source) for name, source in layouts.items()],
+        PAGE,
+        config.load(),
+        _as_written,
+        [False] * len(layouts),
+    )
+    return [measured["light"] for measured in found]
 
 
 ALIGNED = dc.alignment(config.load())
@@ -1164,6 +1265,21 @@ def test_an_alignment_fault_is_named(edit, direction, said):
         assert text in problem
 
 
+def test_a_wide_fan_still_flows_left_to_right():
+    hub = _box("H", 100, 400)
+    leaves = [_box(f"L{i}", 400, 400 + 160 * (i - 3)) for i in range(7)]
+    result = {
+        "boxes": [hub, *leaves],
+        "links": [
+            {"from": 0, "to": i + 1, "ends": [[190, 400], [310, leaf["box"][1] + 35]]}
+            for i, leaf in enumerate(leaves)
+        ],
+    }
+    [ranks] = dc._ranks(result["boxes"], result["links"], "TB")
+    assert [rank.along for rank in ranks] == [0, 0]
+    assert [len(rank.boxes) for rank in ranks] == [1, 7]
+
+
 def test_a_fan_whose_boxes_link_elsewhere_on_that_side_is_not_held_to_centre():
     result = _parts()
     # C sits on the row of A, not between A and B, because B also feeds D.
@@ -1197,13 +1313,7 @@ def test_the_house_placement_lines_up_what_the_old_placement_left_off_centre(
         "network_simplex": written.replace(BALANCED, ""),
         "merged": written.replace(BALANCED, BALANCED + "    mergeEdges: true\n"),
     }
-    settings = config.load()
-    rendered = dc.render(
-        [dc.Block(name, source) for name, source in layouts.items()],
-        bundle.path(settings),
-        PAGE.limits["column"],
-        settings,
-    )
+    rendered = _rendered(layouts)
     said = {
         name: dc.alignment_problems(measured, "LR", ALIGNED)
         for name, measured in zip(layouts, rendered, strict=True)
@@ -1248,13 +1358,7 @@ def test_a_blank_arrow_label_or_a_mark_clear_of_the_drawing_is_a_stray(
         '(900px,300px)}"\n---\nflowchart LR\n  A[Read] -- yes --> B[Write]\n',
         "titled": "---\ntitle: Parts\n---\nflowchart LR\n  A[Read] --> B[Write]\n",
     }
-    settings = config.load()
-    rendered = dc.render(
-        [dc.Block(name, source) for name, source in layouts.items()],
-        bundle.path(settings),
-        PAGE.limits["column"],
-        settings,
-    )
+    rendered = _rendered(layouts)
     strays = {
         name: measured["strays"]
         for name, measured in zip(layouts, rendered, strict=True)
@@ -1318,6 +1422,8 @@ def test_an_alignment_finding_warns_unless_the_profile_fails_it(
         ([("A", "C"), ("B", "C"), ("B", "D")], [], []),
         ([("A", "B"), ("B", "A")], [(0, 1)], []),
         ([], [], []),
+        ([("A", "C"), ("B", "D"), ("A", "D"), ("B", "C")], [(0, 1)], []),
+        ([(0, 2), (1, 3)], [(0, 1)], ["Box -> Box", "Box -> Box"]),
     ],
     ids=[
         "fan_in",
@@ -1327,14 +1433,141 @@ def test_an_alignment_finding_warns_unless_the_profile_fails_it(
         "nothing_shared",
         "a_two_way_pair",
         "no_arrows",
+        "implied_arrows_drawn_elsewhere",
+        "two_boxes_of_one_label",
     ],
 )
 def test_arrows_drawn_as_one_line_imply_every_source_to_every_target(
     arrows, joins, implied
 ):
     result = {"arrows": [list(arrow) for arrow in arrows], "joins": joins}
+    if arrows and isinstance(arrows[0][0], int):
+        result["names"] = ["Box"] * 4
     assert dc.implied_arrows(result) == implied
     found = dc.alignment_problems(result, "LR", ALIGNED)
     assert [findings.finding_id(problem) for problem in found] == [
         "implied-arrow"
     ] * len(implied)
+
+
+@pytest.mark.parametrize(
+    ("found", "merged"),
+    [
+        ({"light": ["[a] x"], "dark": ["[a] x"]}, ["[a] x"]),
+        ({"light": ["[a] x"], "dark": []}, ["[a] x (light only)"]),
+        ({"light": [], "dark": ["[b] y"]}, ["[b] y (dark only)"]),
+        ({"light": []}, []),
+        (
+            {"light": ["[a] x", "[a] x"], "dark": []},
+            ["[a] x (light only)", "[a] x (light only)"],
+        ),
+    ],
+    ids=["both", "light_only", "dark_only", "one_theme", "repeated"],
+)
+def test_each_themes_findings_are_reported(found, merged):
+    assert dc.by_theme(found) == merged
+
+
+def test_a_fence_is_laid_out_as_its_destinations_renderer_lays_it_out():
+    source = (ROOT / "tests" / "fixtures" / "smoke.mmd").read_text(encoding="utf-8")
+    settings = config.load()
+    found, _ = dc.render(
+        [dc.Block("a.md:1", source, "", ""), dc.Block("a.mmd", source)],
+        PAGE,
+        settings,
+        _as_written,
+        [True, False],
+    )
+    fence, mmd = (measured["light"] for measured in found)
+    assert PAGE.fence_config == {"layout": "dagre"}
+    assert (fence["width"], fence["height"]) != (mmd["width"], mmd["height"]), (
+        "GitHub's dagre lays the fence out, merrow's ELK the file"
+    )
+    same = dataclasses.replace(PAGE, fence_config={})
+    found, _ = dc.render(
+        [dc.Block("a.md:1", source, "", "")], same, settings, _as_written, [True]
+    )
+    assert found[0]["light"]["width"] == mmd["width"]
+
+
+def test_lint_measures_the_svg_render_publishes(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("icons.mmd").write_text(
+        HOUSE.replace(
+            'topic[("<b>Kafka</b>")]',
+            'topic@{ icon: "starter:server", label: "Kafka", pos: "b", h: 48 }',
+        ),
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(app, ["diagram", "render", "icons.mmd", "--out", "o"])
+    assert result.exit_code == 0, result.output
+    linted = CliRunner().invoke(
+        app, ["diagram", "lint", "icons.mmd", "--json", "--png", "shots"]
+    )
+    [verdict] = json.loads(linted.output)["diagrams"]
+    assert sorted(p.name for p in Path("shots").iterdir()) == [
+        "icons.mmd-dark.png",
+        "icons.mmd-light.png",
+    ]
+    svg = Path("o/icons-light.svg").read_text(encoding="utf-8")
+    box = re.search(r'viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"', svg)
+    published = (round(float(box[1])), round(float(box[2])))
+    assert (verdict["measured"]["width"], verdict["measured"]["height"]) == published
+    assert any(box["icon"] for box in verdict["measured"]["boxes"])
+
+
+# A subgraph with arrows out of it, drawn as GitHub draws a fence.
+LEAVING = """flowchart TB
+    accTitle: L3 Components -- Box
+    accDescr: An app calls the box, and the box feeds a sink and an engine.
+    app("<b>App</b>")
+    subgraph box["Box"]
+        direction LR
+        a("<b>A</b>") --> b("<b>B</b>")
+    end
+    sink("<b>Sink</b>")
+    engine("<b>Engine</b>")
+    app -->|bytes| box
+    box -->|fields| sink
+    box -->|patterns| engine
+"""
+
+
+@pytest.mark.parametrize(
+    ("front", "loose"),
+    [(FLOW_FRONT, []), (PREVIOUS.split("\nflowchart", 1)[0], ["start", "start"])],
+    ids=["house_block", "previous_block"],
+)
+def test_an_arrow_end_on_nothing_is_named(front, loose):
+    block = dc.Block("a.md:1", f"{front}\n{LEAVING}", "", "")
+    found, _ = dc.render([block], PAGE, config.load(), _as_written, [True])
+    for measured in found[0].values():
+        ends = [end.split(",")[0].rsplit(" ", 1)[1] for end in measured["loose"]]
+        assert ends == loose, measured["loose"]
+        named = dc.layout_problems(measured, PAGE, PROFILE)
+        assert sum(findings.finding_id(p) == "loose-end" for p in named) == len(loose)
+
+
+@pytest.mark.parametrize(
+    "target",
+    ["/dev/zero", "../outside.md", "{outside}", "notes.txt"],
+    ids=["device", "above_the_run", "absolute", "not_markdown"],
+)
+def test_a_caption_link_reads_only_markdown_under_the_run(
+    tmp_path, monkeypatch, target
+):
+    outside = tmp_path / "outside.md"
+    outside.write_text("# Outside\n", encoding="utf-8")
+    run = tmp_path / "repo"
+    run.mkdir()
+    (run / "notes.txt").write_text("# Notes\n", encoding="utf-8")
+    monkeypatch.chdir(run)
+    link = target.format(outside=outside)
+    anchor = {"/dev/zero": "x", "notes.txt": "notes"}.get(target, "outside")
+    Path("page.md").write_text(
+        f"```mermaid\nflowchart LR\n```\n\n*Figure 1. T.* Up: [x]({link}#{anchor}).\n",
+        encoding="utf-8",
+    )
+    start = time.perf_counter()
+    assert dc.page_blocks(Path("page.md"))[1] == []
+    assert time.perf_counter() - start < 1

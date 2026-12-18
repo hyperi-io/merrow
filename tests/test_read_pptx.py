@@ -10,7 +10,11 @@ NS = (
     'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
     'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
 )
-RULES = {"optional_dash": "dash,sysDash", "skip_labels": ["%[^%]+%", r"\d{1,2}"]}
+RULES = {
+    "optional_dash": "dash,sysDash",
+    "skip_labels": ["%[^%]+%", r"\d{1,2}"],
+    "part_bytes": 5_000_000,
+}
 
 
 def sp(sid, text, x, y, w, h, placeholder=False):
@@ -24,10 +28,11 @@ def sp(sid, text, x, y, w, h, placeholder=False):
     )
 
 
-def cxn(cid, start=None, end=None, dash=None):
+def cxn(cid, start=None, end=None, dash=None, head="none", tail="triangle"):
     st = f'<a:stCxn id="{start}" idx="0"/>' if start else ""
     en = f'<a:endCxn id="{end}" idx="0"/>' if end else ""
-    ln = f'<a:ln><a:prstDash val="{dash}"/></a:ln>' if dash else ""
+    pattern = f'<a:prstDash val="{dash}"/>' if dash else ""
+    ln = f'<a:ln>{pattern}<a:headEnd type="{head}"/><a:tailEnd type="{tail}"/></a:ln>'
     return (
         f'<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{cid}" name="c{cid}"/><p:cNvCxnSpPr>{st}{en}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>'
         f"<p:spPr>{ln}</p:spPr></p:cxnSp>"
@@ -153,3 +158,25 @@ def test_slides_come_back_in_the_order_the_deck_lists_them():
 def test_malformed_decks_are_a_value_error(data, message):
     with pytest.raises(ValueError, match=message):
         pptx.slides(data, RULES)
+
+
+@pytest.mark.parametrize(
+    ("head", "tail", "edge"),
+    [
+        ("none", "triangle", ("4", "5", True)),
+        ("triangle", "none", ("5", "4", True)),
+        ("arrow", "arrow", ("4", "5", True)),
+        ("none", "none", ("4", "5", False)),
+    ],
+    ids=["points_at_end", "points_at_start", "both_ends", "no_arrowhead"],
+)
+def test_a_connector_points_where_its_arrowhead_does(head, tail, edge):
+    slide = (
+        f"<p:sld {NS}><p:cSld><p:spTree>"
+        + sp(4, "API", 100, 100, 100, 50)
+        + sp(5, "Database", 300, 100, 100, 50)
+        + cxn(20, 4, 5, head=head, tail=tail)
+        + "</p:spTree></p:cSld></p:sld>"
+    )
+    [found] = pptx.read_slide(1, ET.fromstring(slide), RULES).graph.edges
+    assert (found.source, found.target, found.directed) == edge

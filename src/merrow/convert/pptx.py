@@ -30,25 +30,25 @@ _EMU_PER_POINT = 12700
 _ALIASES = {"tx1": "dk1", "bg1": "lt1", "tx2": "dk2", "bg2": "lt2"}
 
 
-def _related(deck: zipfile.ZipFile, part: str, kind: str) -> str:
+def _related(deck: zipfile.ZipFile, part: str, kind: str, max_part: int) -> str:
     """Return the first part related to `part` whose name has `kind` in it.
 
     Raises:
         LookupError: The part has no such relationship.
     """
-    found = (t for t in opc.relationships(deck, part).values() if f"/{kind}" in t)
+    found = (
+        t for t in opc.relationships(deck, part, max_part).values() if f"/{kind}" in t
+    )
     if (target := next(found, None)) is None:
         raise LookupError(f"{part} has no relationship to {kind.rstrip('/')}")
     return target
 
 
-def theme_colours(
-    deck: zipfile.ZipFile, slide: str, max_part: int = opc.MAX_PART_BYTES
-) -> dict[str, str]:
+def theme_colours(deck: zipfile.ZipFile, slide: str, max_part: int) -> dict[str, str]:
     """Return the colour scheme of the theme the slide's master uses."""
-    layout = _related(deck, slide, "slideLayouts/")
-    master = _related(deck, layout, "slideMasters/")
-    theme = _related(deck, master, "theme/")
+    layout = _related(deck, slide, "slideLayouts/", max_part)
+    master = _related(deck, layout, "slideMasters/", max_part)
+    theme = _related(deck, master, "theme/", max_part)
     colours = {}
     scheme = opc.xml(deck, theme, max_part).find(".//a:clrScheme", NS)
     for slot in scheme if scheme is not None else []:
@@ -144,9 +144,7 @@ def group_style(
     }
 
 
-def find_slide(
-    deck: zipfile.ZipFile, title: re.Pattern[str], max_part: int = opc.MAX_PART_BYTES
-) -> str:
+def find_slide(deck: zipfile.ZipFile, title: re.Pattern[str], max_part: int) -> str:
     """Return the first slide holding a text run that matches `title`.
 
     Raises:
@@ -166,12 +164,12 @@ def deck_groups(
     deck: zipfile.ZipFile,
     title: re.Pattern[str],
     max_name: int,
-    max_part: int = opc.MAX_PART_BYTES,
+    max_part: int,
 ) -> list[dict[str, object]]:
     """Return every distinct group style on the deck's matching slide."""
     slide = find_slide(deck, title, max_part)
     theme = theme_colours(deck, slide, max_part)
-    rels = opc.relationships(deck, slide)
+    rels = opc.relationships(deck, slide, max_part)
     root = opc.xml(deck, slide, max_part)
     candidates = [*root.iter(f"{{{NS['p']}}}grpSp"), *root.iter(f"{{{NS['p']}}}sp")]
     styles, seen = [], set()

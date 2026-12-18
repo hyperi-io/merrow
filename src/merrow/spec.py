@@ -145,9 +145,12 @@ def graph(spec: Spec, patterns: dict[str, Pattern]) -> Graph:
     """Return the spec's Graph: its pattern expanded, then its own items added.
 
     Raises:
-        ValueError: The pattern is unknown, or its fills don't fit it.
+        ValueError: The pattern is unknown, its fills don't fit it, or there
+            are fills and no pattern.
     """
     found = Graph()
+    if spec.fills and not spec.pattern:
+        raise ValueError("fills fill a pattern's slots: name the `pattern` too")
     if spec.pattern:
         if spec.pattern not in patterns:
             raise ValueError(f"no pattern {spec.pattern}")

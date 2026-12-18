@@ -36,6 +36,10 @@ limits:
   # The browser install fetches about 150M.
   install_timeout_seconds: 900
   detect_timeout_seconds: 300
+  # The URL schemes a download, and each redirect it follows, may use.
+  download_schemes: [https]
+  # Whether a download may reach a loopback, private or link-local address.
+  private_hosts: false
 
 # Paths in any download that are never content: macOS resource forks.
 ignore: (^|/)(__MACOSX/|\._)
@@ -92,11 +96,34 @@ render:
     file: package/dist/mermaid.min.js
 
 lint:
+  # The standard's limits on one diagram. A profile's `limits` overrides any
+  # of them, and a destination sets the page's width, height and column.
+  limits:
+    # Width over height, at least: a diagram is landscape.
+    min_ratio: 1.3
+    nodes: 12
+    subgraphs: 4
+    # Subgraphs inside subgraphs.
+    depth: 2
+    # Ranks along the flow.
+    columns: 5
+    # Arrows past the node count.
+    extra_arrows: 2
+    # Arrows on one node.
+    node_arrows: 5
+    # Colour classes past `default` and `group`.
+    colour_classes: 4
+    participants: 6
   # Where a diagram names an icon as `prefix:name`, by Mermaid syntax. Group 1
   # is the full key. Each must resolve in a built pack.
   icon_refs:
     - \b(?:service|group|junction)\s+\w+\(([a-z0-9-]+:[a-z0-9-]+)\)
     - icon:\s*["']([a-z0-9-]+:[a-z0-9-]+)["']
+  # An arrow end touches a box or a subgraph's border within `touch_px`, and
+  # within `arrowhead_px` more where an arrowhead is drawn past the line's end.
+  ends:
+    touch_px: 2
+    arrowhead_px: 4
   # How far a rendered flowchart may stray from the standard's alignment
   # rules A1 to A5. Renders that look aligned measure 0 to 2 px and 3% off.
   alignment:
@@ -113,6 +140,9 @@ lint:
     # A4: arrows on one side of a box attach this far from evenly spaced
     # points round its middle, in px.
     port_px: 4
+    # A6: two arrows share an unbroken run of line this long, in px, before
+    # they read as one line. Contacts here and there don't add up to one.
+    join_px: 6
 
 # Where `merrow skill install` puts merrow's agent skill: Claude Code's
 # personal skills dir.
@@ -133,12 +163,16 @@ readers:
     title: text
     # A label matching any of these is not text: a template placeholder.
     skip_labels: ["%[^%]+%"]
+    # One page, inflated: a drawing past this is a compression bomb, not a diagram.
+    page_bytes: 20000000
   pptx:
     # Line dash styles marking a connector as optional (drawn dotted).
     optional_dash: dash,sysDash,sysDot,dot,lgDash,dashDot
     # A label matching any of these is not text: a template placeholder or a
     # numbered step marker.
     skip_labels: ["%[^%]+%", "\\d{1,2}"]
+    # One part of the deck, uncompressed.
+    part_bytes: 5000000
   excalidraw:
     # Element types that are boxes. Text, arrows and lines are not.
     shapes: rectangle,ellipse,diamond
@@ -152,6 +186,8 @@ readers:
     snap_in: 0.15
     # LinePattern values that draw dashed or dotted: an optional path.
     optional_patterns: 2,3,4,9,10
+    # One part of the drawing, uncompressed.
+    part_bytes: 5000000
     skip_labels: ["%[^%]+%", "\\d{1,2}"]
   pdf:
     # Lengths are points (1/72 inch). A filled outline no thicker than this is a

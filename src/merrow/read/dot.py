@@ -13,7 +13,7 @@ from collections.abc import Mapping
 import pydot
 
 from merrow.graph import Edge, Graph, Group, Node
-from merrow.read import Drawing, skipper
+from merrow.read import Drawing, options, skipper
 
 
 def _clean(value: object) -> str:
@@ -52,9 +52,7 @@ def read(data: bytes, rules: Mapping[str, object]) -> list[Drawing]:
         ]
         raise ValueError(f"not DOT: {lines[-1] if lines else 'no graph in the input'}")
     cluster = str(rules.get("cluster_prefix", "cluster"))
-    optional = {
-        s.strip() for s in str(rules.get("optional_styles", "")).split(",") if s.strip()
-    }
+    optional = options(rules, "optional_styles")
     skip = skipper(rules.get("skip_labels"))
     return [_drawing(g, cluster, optional, skip) for g in parsed]
 

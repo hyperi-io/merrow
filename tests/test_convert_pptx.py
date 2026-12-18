@@ -147,7 +147,7 @@ def test_a_slide_with_no_layout_is_a_lookup_error():
             f"<p:sld {A} {P}><a:t>Groups 1/1</a:t></p:sld>",
         )
     with zipfile.ZipFile(out) as deck, pytest.raises(LookupError, match="slideLayouts"):
-        pptx.deck_groups(deck, re.compile("^Groups"), 40)
+        pptx.deck_groups(deck, re.compile("^Groups"), 40, 5_000_000)
 
 
 @pytest.mark.parametrize(

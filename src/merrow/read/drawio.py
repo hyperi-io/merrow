@@ -16,10 +16,7 @@ from html.parser import HTMLParser
 from urllib.parse import unquote
 
 from merrow.graph import Box, Edge, Graph, Group, Node, nest_by_bounds
-from merrow.read import Drawing, skipper
-
-# One page, inflated: a drawing past this is a compression bomb, not a diagram.
-MAX_PAGE_BYTES = 20_000_000
+from merrow.read import Drawing, options, skipper
 
 
 class _Text(HTMLParser):
@@ -49,7 +46,7 @@ def _style(raw: str | None) -> dict[str, str]:
     return {kv[0]: (kv[1] if len(kv) > 1 else "") for kv in pairs}
 
 
-def _model(diagram: ET.Element) -> ET.Element | None:
+def _model(diagram: ET.Element, page_bytes: int) -> ET.Element | None:
     """Return a page's mxGraphModel, unpacking a compressed page."""
     model = diagram.find("mxGraphModel")
     if model is not None:
@@ -59,9 +56,9 @@ def _model(diagram: ET.Element) -> ET.Element | None:
         return None
     try:
         inflater = zlib.decompressobj(-15)
-        raw = inflater.decompress(base64.b64decode(packed), MAX_PAGE_BYTES + 1)
-        if len(raw) > MAX_PAGE_BYTES:
-            raise ValueError(f"a page inflates past {MAX_PAGE_BYTES} bytes")
+        raw = inflater.decompress(base64.b64decode(packed), page_bytes + 1)
+        if len(raw) > page_bytes:
+            raise ValueError(f"a page inflates past {page_bytes} bytes")
         if not inflater.eof:
             raise ValueError("a compressed page is corrupt: the data stops early")
         xml = unquote(raw.decode("utf-8"))
@@ -78,7 +75,7 @@ def pages(data: bytes, rules: Mapping[str, object]) -> list[Drawing]:
 
     Raises:
         ValueError: The bytes aren't draw.io XML, a compressed page is corrupt or
-            inflates past `MAX_PAGE_BYTES`, or a geometry value isn't a number.
+            inflates past `page_bytes`, or a geometry value isn't a number.
     """
     try:
         root = ET.fromstring(data)  # noqa: S314 -- expat refuses entity expansion attacks
@@ -90,7 +87,7 @@ def pages(data: bytes, rules: Mapping[str, object]) -> list[Drawing]:
         return [_page("page-1", root, rules)]
     found = []
     for number, diagram in enumerate(root.findall("diagram"), 1):
-        model = _model(diagram)
+        model = _model(diagram, int(str(rules["page_bytes"])))
         if model is not None:
             found.append(_page(diagram.get("name") or f"page-{number}", model, rules))
     return found
@@ -106,10 +103,6 @@ def _cells(model: ET.Element) -> dict[str, ET.Element]:
             inner.set("value", wrapper.get("label", ""))
             cells[wrapper.get("id", "")] = inner
     return cells
-
-
-def _keys(rules: Mapping[str, object], name: str) -> set[str]:
-    return {k.strip() for k in str(rules.get(name, "")).split(",") if k.strip()}
 
 
 def _number(geometry: ET.Element, name: str, cell_id: str) -> float:
@@ -145,13 +138,11 @@ def _boxes(cells: Mapping[str, ET.Element]) -> dict[str, Box]:
 
 def _page(name: str, model: ET.Element, rules: Mapping[str, object]) -> Drawing:
     cells = _cells(model)
-    container_keys = _keys(rules, "container")
-    title_keys = _keys(rules, "title")
+    container_keys = options(rules, "container")
+    title_keys = options(rules, "title")
     placeholder = skipper(rules.get("skip_labels"))
     optional = dict(
-        pair.split("=", 1)
-        for pair in str(rules.get("optional", "")).split(",")
-        if "=" in pair
+        pair.split("=", 1) for pair in options(rules, "optional") if "=" in pair
     )
     page = Drawing(name, Graph())
     vertices = {i: c for i, c in cells.items() if c.get("vertex") == "1"}

@@ -45,12 +45,15 @@ class Edge:
         target: Where it ends.
         label: Text on the arrow.
         optional: A path that may not be taken: drawn dotted, never dropped.
+        directed: Whether it points at `target`. A line with no arrowhead
+            joins the two and points at neither.
     """
 
     source: str
     target: str
     label: str | None = None
     optional: bool = False
+    directed: bool = True
 
 
 @with_config(_STRICT)

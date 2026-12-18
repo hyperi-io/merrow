@@ -55,7 +55,7 @@ flowchart LR
   shippers("<b>Log shippers</b>")
   collector("<b>Collector</b>")
   store("<b>Log store</b>")
-  shippers -->|"logs"| collector
+  shippers -->|logs| collector
   collector --> store
   class shippers,collector,store part
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A

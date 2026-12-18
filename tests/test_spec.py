@@ -80,6 +80,7 @@ def test_a_pattern_file_validates(realm):
             "a comma in an unquoted value",
         ),
         (GOOD + "pattern: data-path\n", "key 'pattern' is repeated"),
+        (GOOD.replace("pattern: data-path\n", ""), "name the `pattern` too"),
     ],
     ids=[
         "misspelt_key",
@@ -93,6 +94,7 @@ def test_a_pattern_file_validates(realm):
         "bare_question_mark",
         "comma_splits_a_value",
         "repeated_key",
+        "fills_with_no_pattern",
     ],
 )
 def test_a_bad_file_is_named(realm, text, said):

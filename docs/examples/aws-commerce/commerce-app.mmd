@@ -36,11 +36,11 @@ flowchart LR
       end
     end
   end
-  ialb -->|"5"| magento
-  magento -->|"6"| search
-  magento -->|"7"| redis
-  magento -->|"8"| aurora
-  magento -->|"9"| efs
+  ialb -->|5| magento
+  magento -->|6| search
+  magento -->|7| redis
+  magento -->|8| aurora
+  magento -->|9| efs
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A

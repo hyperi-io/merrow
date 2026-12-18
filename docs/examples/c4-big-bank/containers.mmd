@@ -63,13 +63,13 @@ flowchart TB
     api("<b>API application</b><br/><span>JSON over HTTPS</span>")
     db[("<b>Database</b><br/><span>Oracle schema</span>")]
   end
-  web -->|"delivers"| spa
-  spa -->|"API calls"| api
-  mobile -->|"API calls"| api
+  web -->|delivers| spa
+  spa -->|API calls| api
+  mobile -->|API calls| api
   api --> db
-  customer -->|"uses"| ibs
-  ibs -->|"accounts"| mainframe
-  ibs -->|"e-mail"| email
+  customer -->|uses| ibs
+  ibs -->|accounts| mainframe
+  ibs -->|e-mail| email
   class db store
   class spa,mobile ui
   class customer,mainframe,email ext

@@ -131,6 +131,15 @@ def test_a_long_chain_is_drawn_in_stacked_stages(settings):
     assert "    direction LR" in source
 
 
+def test_a_stage_id_never_takes_an_id_the_graph_has():
+    graph = chain(9)
+    graph.nodes.append(Node("stage-1", "Stage one box"))
+    layout = compose.stages(graph, 4, "Stage {n}")
+    groups = [g.id for g in layout.graph.groups]
+    assert groups == ["stage-1-2", "stage-2", "stage-3"]
+    assert layout.graph.problems() == []
+
+
 @pytest.mark.parametrize(
     "graph",
     [chain(4), Graph(chain(6).nodes, [*chain(6).edges, Edge("n5", "n0")])],
@@ -206,7 +215,7 @@ def test_a_long_boundary_is_stacked_with_its_arrows_on_the_group(graph, after, s
     [
         (
             boundary_graph(5),
-            ["flowchart TB", "    direction LR", 'user -->|"uses"| box'],
+            ["flowchart TB", "    direction LR", "user -->|uses| box"],
         ),
         (forked(12), ["flowchart TB", "subgraph stage_4"]),
     ],
