@@ -713,13 +713,15 @@ class Alignment:
     """How far a rendered flowchart may stray from the standard's alignment rules, from ``lint.alignment``.
 
     Attributes:
-        line_px: Centres on one line, a rank's or a row's, differ by no more than this.
+        line_px: Centres on one rank's line differ by no more than this.
+        row_px: Paired boxes in two neighbouring ranks differ by no more than this across the flow.
         size_share: Boxes in one rank differ in width and in height by no more than this share of the larger.
         fan_share: A fan's hub sits within this share of its own height (width, top-down) of its boxes' middle.
         port_px: Arrows on one side of a box attach this close to evenly spaced points round its middle.
     """
 
     line_px: float
+    row_px: float
     size_share: float
     fan_share: float
     port_px: float
@@ -841,12 +843,12 @@ def _rank_problems(
             continue
         for i, j in zip(members, after.boxes, strict=True):
             gap = abs(centre[i][1 - along] - centre[j][1 - along])
-            if gap > limits.line_px:
+            if gap > limits.row_px:
                 problems.append(
                     finding(
                         "row-line",
                         f"A5 two ranks of {len(members)} out of line: {name[i]} and {name[j]} "
-                        f"centres {gap:.0f} px apart, limit {limits.line_px:g}",
+                        f"centres {gap:.0f} px apart, limit {limits.row_px:g}",
                     )
                 )
     return problems

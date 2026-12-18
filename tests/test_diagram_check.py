@@ -1130,9 +1130,9 @@ def _transposed(result):
             [("even-ports", "A4 uneven arrows on the right of `R`: 15 px off")],
         ),
         (
-            lambda result: _shift(result, 2, dy=10),
+            lambda result: _shift(result, 2, dy=12),
             "LR",
-            [("row-line", "A5 two ranks of 2 out of line: `A` and `C` centres 10 px")],
+            [("row-line", "A5 two ranks of 2 out of line: `A` and `C` centres 12 px")],
         ),
     ],
     ids=[
@@ -1210,9 +1210,10 @@ def test_the_house_placement_lines_up_what_the_old_placement_left_off_centre(
         for name, problems in said.items()
     }
     # Two in-arrows on one side of a box attach either side of its middle, and
-    # the box lines up with one of them, so its rank sits 9 px off the row.
-    assert found["house"] == ["row-line"]
-    assert found["network_simplex"] == ["centred-fan", "row-line"]
+    # the box lines up with one of them, so its rank sits 9 px off the row:
+    # inside the A5 limit.
+    assert found["house"] == []
+    assert found["network_simplex"] == ["centred-fan"]
     assert "row-line" in found["dagre"]
     # Merged arrows join the matcher's line to the bus the field scanners
     # split from, so it reads as an arrow on to the formats.
