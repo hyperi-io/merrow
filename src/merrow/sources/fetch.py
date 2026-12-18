@@ -1,10 +1,8 @@
 """Verified downloads into the cache, keyed by the lock's SHA-256."""
 
 import hashlib
-import ipaddress
 import os
 import re
-import socket
 import tempfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
@@ -49,7 +47,7 @@ def _download(url: str, limits: Limits) -> bytes:
     """
     cap = limits.download_bytes
     # Publisher downloads redirect routinely (GitHub archives to codeload). No
-    # credentials are sent, and each hop is held to the same schemes and hosts.
+    # credentials are sent, and each hop is held to the same schemes.
     # Identity encoding and raw chunks, so no decoder inflates a chunk past the cap.
     with (
         httpx.Client(
@@ -84,23 +82,11 @@ def _allowed(url: httpx.URL, limits: Limits) -> None:
     """Refuse a request, first or redirected, to a scheme or host the limits don't allow.
 
     Raises:
-        DownloadError: The scheme isn't listed, or the host is private and that's off.
+        DownloadError: The scheme isn't listed.
     """
     if url.scheme not in limits.download_schemes:
         allowed = ", ".join(sorted(limits.download_schemes))
         raise DownloadError(f"{url}: {url.scheme} is not a download scheme ({allowed})")
-    if not limits.private_hosts and _private(url.host):
-        raise DownloadError(f"{url}: {url.host} is a private address")
-
-
-def _private(host: str) -> bool:
-    """Return whether `host` names or resolves to an address that isn't on the internet."""
-    try:
-        found = {info[4][0] for info in socket.getaddrinfo(host, None)}
-    except socket.gaierror:
-        # An unknown host fails in the request with its own error.
-        return False
-    return any(not ipaddress.ip_address(str(a).split("%")[0]).is_global for a in found)
 
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")

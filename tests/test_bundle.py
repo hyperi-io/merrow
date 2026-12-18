@@ -37,7 +37,7 @@ def pinned(site, tmp_path, monkeypatch):
     repo = tmp_path / "realm"
     repo.mkdir()
     (repo / "merrow.yaml").write_text(
-        "limits: {download_schemes: [http, https], private_hosts: true}\n",
+        "limits: {download_schemes: [http, https]}\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("MERROW_REFERENCES", json.dumps([str(repo)]))
