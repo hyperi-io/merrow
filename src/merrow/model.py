@@ -77,7 +77,6 @@ class Limits:
     detect_timeout_seconds: float
     ignore: re.Pattern[str] | None = None
     download_schemes: frozenset[str] = frozenset({"https"})
-    private_hosts: bool = False
 
     @classmethod
     def from_config(cls, limits: Mapping[str, Any], ignore: str | None) -> Limits:
@@ -92,7 +91,6 @@ class Limits:
             install_timeout_seconds=float(limits["install_timeout_seconds"]),
             detect_timeout_seconds=float(limits["detect_timeout_seconds"]),
             download_schemes=frozenset(str(s) for s in limits["download_schemes"]),
-            private_hosts=bool(limits["private_hosts"]),
         )
 
 

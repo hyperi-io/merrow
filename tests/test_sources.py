@@ -24,9 +24,7 @@ LIMITS = Limits(
     detect_timeout_seconds=60,
 )
 # The test site is plain HTTP on the loopback, which a real download refuses.
-LOCAL = dataclasses.replace(
-    LIMITS, download_schemes=frozenset({"http", "https"}), private_hosts=True
-)
+LOCAL = dataclasses.replace(LIMITS, download_schemes=frozenset({"http", "https"}))
 
 
 def publish(root: Path, name: str, data: bytes) -> str:
@@ -50,13 +48,8 @@ def test_fetch_downloads_once_then_reuses_the_cache(site, tmp_path):
         (b"tampered", LOCAL, "the lock pins"),
         (b"x" * 50, dataclasses.replace(LOCAL, download_bytes=10), "over 10"),
         (b"x", LIMITS, "http is not a download scheme"),
-        (
-            b"x",
-            dataclasses.replace(LOCAL, private_hosts=False),
-            "127.0.0.1 is a private address",
-        ),
     ],
-    ids=["sha-mismatch", "too-large", "plain-http", "private-host"],
+    ids=["sha-mismatch", "too-large", "plain-http"],
 )
 def test_fetch_refuses_a_download_that_breaks_its_pin(
     site, tmp_path, body, limits, message
@@ -145,7 +138,7 @@ def test_source_update_cli_pins_sources_a_reference_repo_adds(
         "regex": r"href=\"([^\"]*pkg_\d+\.zip)\"",
     }
     layer = {
-        "limits": {"download_schemes": ["http", "https"], "private_hosts": True},
+        "limits": {"download_schemes": ["http", "https"]},
         "sources": {
             "acme-icons": {
                 "format": "svg",

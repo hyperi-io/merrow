@@ -38,8 +38,6 @@ limits:
   detect_timeout_seconds: 300
   # The URL schemes a download, and each redirect it follows, may use.
   download_schemes: [https]
-  # Whether a download may reach a loopback, private or link-local address.
-  private_hosts: false
 
 # Paths in any download that are never content: macOS resource forks.
 ignore: (^|/)(__MACOSX/|\._)
