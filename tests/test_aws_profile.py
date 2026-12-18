@@ -6,10 +6,11 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from merrow import config, objects, post, profile, render, write
+from merrow import config, objects, packs, post, profile, render, write
 from merrow.cli import app
 from merrow.graph import Edge, Graph, Group, Node
 from merrow.lint import diagram_check as dc
+from merrow.sources.fetch import DownloadError
 
 ICON = {"body": '<rect width="10" height="10" fill="#123456"/>'}
 AWS = {
@@ -163,10 +164,108 @@ def test_one_graph_draws_clean_under_either_profile(settings, name):
     )
 
 
-def test_a_missing_group_pack_is_named(settings, tmp_path):
-    (tmp_path / "packs" / "aws-groups.json").unlink()
-    with pytest.raises(FileNotFoundError, match="merrow pack build aws-groups"):
-        profile.load(settings, "aws")
+@pytest.mark.parametrize(
+    ("extra", "outcome", "loads"),
+    [
+        (True, "builds", True),
+        (True, "fails", False),
+        (False, "builds", False),
+    ],
+)
+def test_a_missing_group_pack_builds_on_first_use_or_is_named(
+    settings, tmp_path, monkeypatch, capsys, extra, outcome, loads
+):
+    pack = tmp_path / "packs" / "aws-groups.json"
+    pack.unlink()
+    asked = []
+
+    def build(_settings, source_id, download=None):
+        asked.append(source_id)
+        if outcome == "fails":
+            raise DownloadError("no network")
+        pack.write_text(json.dumps(GROUPS), encoding="utf-8")
+        return {}
+
+    monkeypatch.setattr(packs, "build", build)
+    monkeypatch.setattr(packs, "installed", lambda _extra: extra)
+    if loads:
+        assert profile.load(settings, "aws").group_boundaries
+    else:
+        with pytest.raises(FileNotFoundError, match="merrow pack build aws-groups"):
+            profile.load(settings, "aws")
+    assert asked == (["aws-groups"] if extra else [])
+    assert ("didn't build" in capsys.readouterr().err) is (extra and outcome == "fails")
+
+
+def test_a_diagram_naming_an_unbuilt_packs_object_builds_that_pack(
+    settings, tmp_path, monkeypatch
+):
+    asked = []
+
+    def build(_settings, source_id, download=None):
+        asked.append(source_id)
+        pack = {
+            "prefix": "carbon",
+            "icons": {"cloud": ICON},
+            "titles": {"cloud": "Cloud"},
+        }
+        (tmp_path / "packs" / "carbon.json").write_text(
+            json.dumps(pack), encoding="utf-8"
+        )
+        return {}
+
+    monkeypatch.setattr(packs, "build", build)
+    monkeypatch.setattr(packs, "installed", lambda _extra: True)
+    assert "carbon.cloud" not in objects.library(settings)
+    assert not packs.ensure_for(settings, ["aws.s3", "app"])
+    assert packs.ensure_for(settings, ["carbon-cloud"])
+    assert asked == ["carbon-icons"]
+    assert objects.library(settings)["carbon.cloud"].label == "Cloud"
+
+
+@pytest.mark.parametrize(
+    ("mermaid", "asked"),
+    [
+        ('a@{ icon: "redhat:operator", label: "CVO" }', ["redhat-icons"]),
+        ("a@{ icon: 'gcp:compute' }", ["gcp-icons"]),
+        ('a@{ icon: "oci:database" }\nb:::carbon-cloud', ["carbon-icons", "oci-icons"]),
+        ('a@{ icon: "mdi:home" }', []),
+        ("a --> b", []),
+    ],
+)
+def test_an_icon_a_diagram_names_builds_its_pack(settings, fake_build, mermaid, asked):
+    assert packs.ensure_for(settings, packs.mermaid_refs(mermaid)) is bool(asked)
+    assert fake_build == asked
+
+
+def test_an_icon_in_a_files_own_objects_builds_its_pack(settings, tmp_path, fake_build):
+    (tmp_path / "demo.yaml").write_text(
+        "title: L4 Demo\ndescription: A to B.\nobjects:\n  ocp.cvo: {label: CVO, icon: 'redhat:operator'}\n"
+        "nodes:\n  - {id: a, object: ocp.cvo}\n  - {id: b, label: B}\n"
+        "edges:\n  - {source: a, target: b}\n",
+        encoding="utf-8",
+    )
+    written = CliRunner().invoke(app, ["graph", "write", "demo.yaml", "--out", "out"])
+    assert written.exit_code == 0, written.output
+    assert fake_build == ["redhat-icons"]
+
+
+@pytest.fixture
+def fake_build(settings, tmp_path, monkeypatch):
+    """Stand in for a pack build: write a one-icon pack and record the source id."""
+    built = []
+
+    def build(_settings, source_id, download=None):
+        built.append(source_id)
+        pack = config.sources(settings)[source_id].pack
+        (tmp_path / "packs" / f"{pack}.json").write_text(
+            json.dumps({"prefix": pack, "icons": {"operator": ICON}}), encoding="utf-8"
+        )
+        return {}
+
+    monkeypatch.setattr(packs, "build", build)
+    monkeypatch.setattr(packs, "installed", lambda _extra: True)
+    return built
 
 
 def test_an_unknown_group_style_is_refused(settings, monkeypatch):

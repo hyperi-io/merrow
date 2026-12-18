@@ -204,7 +204,7 @@ def build(download: Path, source: Source, limits: Limits) -> Built:
                 themes[theme] = deck_groups(
                     deck, title, limits.group_name_chars, limits.member_bytes
                 )
-                return Built(f"{source.prefix}-groups.json", themes, _counts(themes))
+                return Built(f"{source.pack}.json", themes, _counts(themes))
     for theme, pattern in decks.items():
         found = next(
             archive.members(
@@ -220,7 +220,7 @@ def build(download: Path, source: Source, limits: Limits) -> Built:
             themes[theme] = deck_groups(
                 deck, title, limits.group_name_chars, limits.member_bytes
             )
-    return Built(f"{source.prefix}-groups.json", themes, _counts(themes))
+    return Built(f"{source.pack}.json", themes, _counts(themes))
 
 
 def _counts(themes: Mapping[str, list[dict[str, object]]]) -> dict[str, int]:

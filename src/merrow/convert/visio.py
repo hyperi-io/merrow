@@ -581,7 +581,7 @@ def build(download: Path, source: Source, limits: Limits) -> Built:
             report.failed.append(f"{member.path}: {error!r}")
     report.icons = len(icons)
     return Built(
-        f"{source.prefix}.json",
+        f"{source.pack}.json",
         {"prefix": source.prefix, "icons": icons},
         asdict(report),
     )
