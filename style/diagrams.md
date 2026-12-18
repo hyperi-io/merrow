@@ -130,6 +130,19 @@ Expand a box only where the docs explain it. Not every box gets a child.
 - A thing appears once in a diagram. Two flows through the same things are two diagrams. A start or end stadium is a point in the flow, not a thing: two paths that end the same way, such as a decision's "no" and a later failure, each take their own end node with the same label. One shared end node would need a skip or back arrow.
 - A decision diamond is wider than a box. Three decisions in a row fit the width, and a start node in front of them does not. A chain of more than 3 decisions splits after the third into a second diagram, which starts at the node the first one ends on.
 
+Boxes line up across and along the flow, and a line means one arrow. Lint measures these on the render. It warns on A1 to A5 without failing the diagram, and fails A6. `lint.alignment` sets how far off counts for A1 to A5.
+
+| Rule | What it says |
+|---|---|
+| A1 Rank line | Boxes one step along the flow share a centre line. |
+| A2 Same size | Boxes in one rank have the same width and height. |
+| A3 Centred fan | A box with 2 or more arrows on one side sits centred on the boxes at their other ends, where none of those boxes has another arrow on that side. |
+| A4 Even ports | 2 or more arrows on one side of a box attach at evenly spaced points round its middle. |
+| A5 Row line | Where two neighbouring ranks hold the same number of boxes, the boxes line up one for one. |
+| A6 One line, one meaning | Arrows drawn as one line run from every box at their tails to every box at their heads. A reader follows a line to each box it reaches, so a shared line from two boxes that splits to two others reads as four arrows. |
+
+ELK lines up the boxes of one rank by a side, so boxes of different widths miss A1 as well as A2. Give the boxes in a rank the same outline and the same number of label lines.
+
 | Pattern | Use when | Structure |
 |---|---|---|
 | A, straight flow | 5 columns or fewer | `flowchart LR` |
@@ -259,6 +272,8 @@ config:
     htmlLabels: true
   elk:
     preset: modelOrder
+    nodePlacementStrategy: BRANDES_KOEPF
+    nodePlacementAlignment: BALANCED
   themeVariables:
     fontSize: 15px
     lineColor: "#64748B"
@@ -470,12 +485,12 @@ merrow diagram lint docs/page.md
 | Pass | Reads | Reports |
 |---|---|---|
 | Source | The Mermaid text and the page lines around it | Type and direction, `accTitle` and `accDescr`, intro sentence and caption, class lines against "Colour", banned syntax, a fence the destination's renderer can't draw, text diagrams (box borders or arrow chains) in `text` and untagged fences |
-| Render | The laid-out SVG | Size and proportion for every type. For flowcharts: node, subgraph and arrow counts, crossed lines, lines through boxes, overlapping labels, skip arrows, arrows against the flow, boxes with no arrow, no `~~~` link and no subgraph, and labels that wrap past 2 lines or break a name mid-word. State diagrams get the same line checks except the back-arrow limit, because a state machine loops. Sequence diagrams: an autonumber badge on a label or another badge |
+| Render | The laid-out SVG | Size and proportion for every type. For flowcharts: node, subgraph and arrow counts, crossed lines, lines through boxes, overlapping labels, skip arrows, arrows against the flow, boxes with no arrow, no `~~~` link and no subgraph, labels that wrap past 2 lines or break a name mid-word, and the alignment rules A1 to A6. State diagrams get the same line checks except the back-arrow limit, because a state machine loops. Sequence diagrams: an autonumber badge on a label or another badge |
 
 - A page has every `mermaid` fence checked. A `.mmd` file is one diagram with no wrapper.
 - Sequence, state, ER and class diagrams get the source pass and the size checks. Their lines are not measured.
 - `merrow graph render` writes a light and a dark SVG of each diagram to look at. `--no-render` runs the source pass alone, on a host with no Chrome.
-- Each finding opens with its id in brackets, such as `[skip-arrow]`. A profile drops a finding for its diagrams by listing the id under `lint.waive`. A finding on the page, such as `[figure-numbers]`, belongs to no profile and can't be waived.
+- Each finding opens with its id in brackets, such as `[skip-arrow]`. A profile drops a finding for its diagrams by listing the id under `lint.waive`, and prints it as `warn` without failing the diagram by listing it under `lint.warn`. The house profile warns on A1 to A5. A finding on the page, such as `[figure-numbers]`, belongs to no profile, so no profile waives it or warns on it.
 - Each verdict line gives a diagram's size and counts, and the last line names the Mermaid release they were laid out with. Layout differs between Mermaid releases, so merrow pins the release in its npm lock file.
 - It does not see lines that run on top of each other, contrast, or whether a node exists in the code. Those stay with the reviewer.
 

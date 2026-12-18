@@ -17,6 +17,8 @@ config:
     htmlLabels: true
   elk:
     preset: modelOrder
+    nodePlacementStrategy: BRANDES_KOEPF
+    nodePlacementAlignment: BALANCED
   themeVariables:
     fontSize: 15px
     lineColor: "#64748B"
@@ -127,6 +129,8 @@ config:
     htmlLabels: true
   elk:
     preset: modelOrder
+    nodePlacementStrategy: BRANDES_KOEPF
+    nodePlacementAlignment: BALANCED
   themeVariables:
     fontSize: 15px
     lineColor: "#64748B"

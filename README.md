@@ -16,7 +16,7 @@ More at <https://hyperi.io/open-source/merrow/>.
 - Keeps a library of objects (`aws.s3`, or your `shop.orders`) so a thing looks the same in every diagram that uses it.
 - Builds icon packs from the SVG, Visio, PowerPoint or PDF files AWS, Kubernetes, GCP, IBM Carbon, Tabler, the ASF and others publish, and draws AWS diagrams with AWS's icons and group styles.
 - Ships 34 generic icons from IBM Carbon (Apache-2.0), so `icon.server`, `icon.database` and the like draw before any pack is built.
-- Renders light and dark SVGs, and lints each diagram for size, crossed lines, skip arrows, labels and captions.
+- Renders light and dark SVGs, and lints each diagram for size, crossed lines, skip arrows, alignment, labels and captions.
 - Reads draw.io, PPTX, Visio, Excalidraw, Graphviz, Structurizr and PDF files into the same graph, from Python (`merrow.read`, no command yet). A PDF keeps only ink, so its boxes, labels and arrows are rebuilt from where they are drawn.
 
 ## Quick start

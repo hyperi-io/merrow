@@ -15,6 +15,7 @@ IDS = frozenset(
         "caption",
         "caption-styling",
         "caption-up",
+        "centred-fan",
         "class-line",
         "class-lines-incomplete",
         "class-undefined",
@@ -22,6 +23,7 @@ IDS = frozenset(
         "crossing",
         "default-class",
         "direction",
+        "even-ports",
         "fence",
         "figure-numbers",
         "frontmatter",
@@ -30,6 +32,7 @@ IDS = frozenset(
         "height",
         "html-entity",
         "icon-pack",
+        "implied-arrow",
         "intro-announces",
         "label-styling",
         "label-wrap",
@@ -40,6 +43,9 @@ IDS = frozenset(
         "overlap",
         "parse",
         "participants",
+        "rank-line",
+        "row-line",
+        "same-size",
         "sequence-colour",
         "skip-arrow",
         "state-default-class",
@@ -72,8 +78,11 @@ def finding(key: str, text: str) -> str:
     return f"[{key}] {text}"
 
 
+def finding_id(problem: str) -> str:
+    """Return the id a finding prints first."""
+    return problem[1 : problem.find("]")]
+
+
 def unwaived(problems: Iterable[str], waive: Collection[str]) -> list[str]:
     """Return the findings whose id isn't in `waive`."""
-    return [
-        problem for problem in problems if problem[1 : problem.find("]")] not in waive
-    ]
+    return [problem for problem in problems if finding_id(problem) not in waive]

@@ -97,6 +97,22 @@ lint:
   icon_refs:
     - \b(?:service|group|junction)\s+\w+\(([a-z0-9-]+:[a-z0-9-]+)\)
     - icon:\s*["']([a-z0-9-]+:[a-z0-9-]+)["']
+  # How far a rendered flowchart may stray from the standard's alignment
+  # rules A1 to A5. Renders that look aligned measure 0 to 2 px and 3% off.
+  alignment:
+    # A1: centres on one rank's line, in px.
+    line_px: 4
+    # A5: paired boxes in neighbouring ranks, in px. Wider than A1 because a
+    # straight arrow into a box's upper or lower port sets a row 9 px off.
+    row_px: 10
+    # A2: boxes in one rank differ in width and in height by this share.
+    size_share: 0.1
+    # A3: a fan's hub sits this share of its own height (width, top-down)
+    # from the middle of the boxes it fans to.
+    fan_share: 0.25
+    # A4: arrows on one side of a box attach this far from evenly spaced
+    # points round its middle, in px.
+    port_px: 4
 
 # Where `merrow skill install` puts merrow's agent skill: Claude Code's
 # personal skills dir.

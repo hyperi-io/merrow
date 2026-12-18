@@ -52,6 +52,8 @@ profiles:
     lint: &lint
       label_styling: '(?i)style\s*=|<font\b|\bcolou?r\s*:|\bfill\s*:|\bstroke\s*:'
       caption_styling: '(?i)\b(?:red|orange|yellow|green|teal|blue|purple|pink|grey|gray|black|white)\s+(?:box(?:es)?|arrows?|lines?|borders?|outlines?|nodes?|groups?|is|are|means|marks|shows)\b|\b(?:dashed|dotted|thick|bold)\b'
+      # The alignment rules A1 to A5 print without failing a diagram.
+      warn: [rank-line, same-size, centred-fan, even-ports, row-line]
     # A chain of more ranks than this is drawn as pattern B, in stages titled
     # from `stage_title` (`{n}` is the stage number).
     layout:
@@ -78,6 +80,10 @@ profiles:
     # The class of a node with no object, so no box falls back to Mermaid's own fill.
     default_class: part
     front:
+      # Mermaid lays a flowchart out with ELK. modelOrder breaks a cycle in the
+      # written order, and balanced Brandes-Koepf placement centres each box on
+      # the boxes it links to. ELK's mergeEdges stays off: it joins arrows from
+      # two boxes into one line, which reads as an arrow the graph doesn't have.
       flowchart: |-
         ---
         config:
@@ -93,6 +99,8 @@ profiles:
             htmlLabels: true
           elk:
             preset: modelOrder
+            nodePlacementStrategy: BRANDES_KOEPF
+            nodePlacementAlignment: BALANCED
           themeVariables:
             fontSize: {font.size.label}
             lineColor: "{color.line}"

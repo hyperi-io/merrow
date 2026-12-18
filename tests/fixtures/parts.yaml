@@ -1,0 +1,19 @@
+title: L3 Components -- How a parser's parts build on each other
+description: The matcher and the field scanners are the primitives. The pattern parser lowers its patterns onto both, and the formats read values with the scanners. Both parsers fill the record that filters and redaction read.
+direction: LR
+nodes:
+  - {id: matcher, label: Matcher, subtitle: primitive}
+  - {id: field, label: Field scanners, subtitle: primitive}
+  - {id: pattern, label: Pattern parser, subtitle: parser}
+  - {id: format, label: Formats and nesting, subtitle: parser}
+  - {id: record, label: Record, subtitle: what the parsers fill}
+  - {id: filters, label: Filters}
+  - {id: redact, label: Redaction}
+edges:
+  - {source: matcher, target: pattern}
+  - {source: field, target: pattern}
+  - {source: field, target: format}
+  - {source: pattern, target: record}
+  - {source: format, target: record}
+  - {source: record, target: filters}
+  - {source: record, target: redact}

@@ -52,6 +52,7 @@ class Profile:
         row_groups: Lay a group with no arrow between its members left to right.
         stack_after: Stack a boundary diagram whose inside runs past this many
             columns, 0 for never.
+        warn: The ids of the lint findings this profile prints but never fails.
     """
 
     name: str
@@ -76,6 +77,7 @@ class Profile:
     service_group: str = ""
     row_groups: bool = False
     stack_after: int = 0
+    warn: frozenset[str] = frozenset()
 
     @property
     def classes(self) -> frozenset[str]:
@@ -304,8 +306,8 @@ def _limits(name: str, limits: Mapping[str, Any]) -> dict[str, int]:
     return {key: int(value) for key, value in limits.items()}
 
 
-def _waive(name: str, lint: Mapping[str, Any]) -> frozenset[str]:
-    """Return the finding ids a profile waives.
+def _finding_ids(name: str, lint: Mapping[str, Any], key: str) -> frozenset[str]:
+    """Return the finding ids a profile lists under `lint.<key>`: `waive` or `warn`.
 
     Raises:
         ProfileError: It names an id that is no lint finding or is a page's
@@ -317,19 +319,20 @@ def _waive(name: str, lint: Mapping[str, Any]) -> frozenset[str]:
             f"profile {name} sets lint.layout_waive: list the findings' ids "
             "under lint.waive, such as [skip-arrow, back-arrow]"
         )
-    waive = frozenset(str(key) for key in lint.get("waive") or ())
-    unknown = sorted(waive - findings.IDS)
+    verb = {"waive": "waives", "warn": "warns on"}[key]
+    ids = frozenset(str(found) for found in lint.get(key) or ())
+    unknown = sorted(ids - findings.IDS)
     if unknown:
         raise ProfileError(
-            f"profile {name} waives {unknown[0]}, which is no lint finding"
+            f"profile {name} {verb} {unknown[0]}, which is no lint finding"
         )
-    page = sorted(waive & findings.PAGE_IDS)
+    page = sorted(ids & findings.PAGE_IDS)
     if page:
         raise ProfileError(
-            f"profile {name} waives {page[0]}, a finding on the page: a profile "
-            "waives only its diagrams' findings"
+            f"profile {name} {verb} {page[0]}, a finding on the page: a profile "
+            f"{verb} only its diagrams' findings"
         )
-    return waive
+    return ids
 
 
 # The keys a profile needs, its own or from the profile it extends.
@@ -452,7 +455,7 @@ def load(
         re.compile(str(entry["lint"]["label_styling"])),
         re.compile(str(entry["lint"]["caption_styling"])),
         _partial(str(entry["icon_node"]), scope) if entry.get("icon_node") else None,
-        _waive(name, entry["lint"]),
+        _finding_ids(name, entry["lint"], "waive"),
         _group_boundaries(settings, entry["group_styles"], order, scope, fills)
         if entry.get("group_styles")
         else {},
@@ -462,4 +465,5 @@ def load(
         str((entry.get("group_styles") or {}).get("service", "")),
         bool(entry["layout"].get("row_groups")),
         int(entry["layout"].get("stack_after", 0)),
+        warn=_finding_ids(name, entry["lint"], "warn"),
     )

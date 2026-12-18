@@ -6,8 +6,8 @@
 # Copyright: (c) 2026 HYPERI PTY LIMITED
 """The diagram checker's source pass, page parsing and layout verdicts.
 
-The render pass needs Chrome and the pinned Mermaid bundle, so it runs by hand,
-not here.
+The alignment tests at the end render in playwright's browser with the pinned
+Mermaid bundle. The rest of the render pass runs by hand.
 """
 
 import dataclasses
@@ -16,8 +16,10 @@ import time
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
-from merrow import config, destination, profile
+from merrow import bundle, config, destination, profile
+from merrow.cli import app
 from merrow.lint import diagram_check as dc
 from merrow.lint import findings
 
@@ -1006,3 +1008,284 @@ def test_a_page_with_no_diagrams_starts_no_browser(monkeypatch):
 
     monkeypatch.setattr(dc, "launch", refuse)
     assert dc.render([], Path("mermaid.js"), 600, {}) == []
+
+
+ALIGNED = dc.alignment(config.load())
+
+
+def _box(name, x, y, height=70, icon=False):
+    return {
+        "name": name,
+        "box": [x - 90, y - height / 2, x + 90, y + height / 2],
+        "group": -1,
+        "icon": icon,
+    }
+
+
+def _parts():
+    """Two primitives, two parsers, a record and two readers, laid out the way A1 to A5 ask."""
+    boxes = [
+        _box("A", 100, 50),
+        _box("B", 100, 150),
+        _box("C", 330, 50),
+        _box("D", 330, 150),
+        _box("R", 560, 100),
+        _box("E", 790, 50, 56),
+        _box("F", 790, 150, 56),
+    ]
+    links = [
+        (0, 2, (190, 50), (240, 50)),
+        (1, 2, (190, 150), (240, 50)),
+        (1, 3, (190, 150), (240, 150)),
+        (2, 4, (420, 50), (470, 100)),
+        (3, 4, (420, 150), (470, 100)),
+        (4, 5, (650, 100), (700, 50)),
+        (4, 6, (650, 100), (700, 150)),
+    ]
+    return {
+        "boxes": boxes,
+        "links": [
+            {"from": a, "to": b, "ends": [list(start), list(end)]}
+            for a, b, start, end in links
+        ],
+    }
+
+
+def _shift(result, index, dx=0, dy=0, grow=0):
+    x0, y0, x1, y1 = result["boxes"][index]["box"]
+    result["boxes"][index]["box"] = [x0 + dx, y0 + dy - grow, x1 + dx, y1 + dy + grow]
+    for link in result["links"]:
+        for end, at in ((0, link["from"]), (1, link["to"])):
+            if at == index:
+                link["ends"][end] = [
+                    link["ends"][end][0] + dx,
+                    link["ends"][end][1] + dy,
+                ]
+
+
+def _ends(result, index, *points):
+    for link, point in zip(
+        [link for link in result["links"] if link["from"] == index], points, strict=True
+    ):
+        link["ends"][0] = list(point)
+
+
+def _third_reader(result):
+    _shift(result, 5, dy=-50)
+    _shift(result, 6, dy=-50)
+    result["boxes"].append(_box("G", 790, 200, 56))
+    result["links"].append({"from": 4, "to": 7, "ends": [[650, 100], [700, 200]]})
+    _ends(result, 4, (650, 85), (650, 95), (650, 120))
+
+
+def _icons(result):
+    for index in (4, 5, 6):
+        result["boxes"][index]["icon"] = True
+    _shift(result, 6, grow=20)
+    _ends(result, 4, (650, 90), (650, 125))
+
+
+def _transposed(result):
+    for box in result["boxes"]:
+        x0, y0, x1, y1 = box["box"]
+        box["box"] = [y0, x0, y1, x1]
+    for link in result["links"]:
+        link["ends"] = [[y, x] for x, y in link["ends"]]
+
+
+@pytest.mark.parametrize(
+    ("edit", "direction", "said"),
+    [
+        (lambda result: None, "LR", []),
+        (_transposed, "TB", []),
+        (_transposed, "LR", []),
+        (lambda result: result.update(boxes=[], links=[]), "LR", []),
+        (_icons, "LR", []),
+        (
+            lambda result: _shift(result, 3, dx=10),
+            "LR",
+            [("rank-line", "A1 a rank off its line: `C`, `D` centres 10 px apart")],
+        ),
+        (
+            lambda result: _shift(result, 3, grow=10),
+            "LR",
+            [("same-size", "A2 one rank, heights differ: `C` 70, `D` 90 px")],
+        ),
+        (
+            lambda result: _shift(result, 4, dy=-30),
+            "LR",
+            [
+                ("centred-fan", "`R` sits 30 px from the middle of `C`, `D`"),
+                ("centred-fan", "`R` sits 30 px from the middle of `E`, `F`"),
+            ],
+        ),
+        (
+            lambda result: _ends(result, 4, (650, 90), (650, 120)),
+            "LR",
+            [("even-ports", "A4 uneven arrows on the right of `R`: 5 px off")],
+        ),
+        (
+            _third_reader,
+            "LR",
+            [("even-ports", "A4 uneven arrows on the right of `R`: 15 px off")],
+        ),
+        (
+            lambda result: _shift(result, 2, dy=12),
+            "LR",
+            [("row-line", "A5 two ranks of 2 out of line: `A` and `C` centres 12 px")],
+        ),
+    ],
+    ids=[
+        "aligned",
+        "aligned_top_down",
+        "axis_from_the_arrows",
+        "nothing_drawn",
+        "icon_sizes_and_ports",
+        "rank_line",
+        "same_size",
+        "centred_fan",
+        "even_ports_off_centre",
+        "even_ports_uneven_gaps",
+        "row_line",
+    ],
+)
+def test_an_alignment_fault_is_named(edit, direction, said):
+    result = _parts()
+    edit(result)
+    found = dc.alignment_problems(result, direction, ALIGNED)
+    assert [findings.finding_id(problem) for problem in found] == [
+        key for key, _ in said
+    ], found
+    for problem, (_, text) in zip(found, said, strict=True):
+        assert text in problem
+
+
+def test_a_fan_whose_boxes_link_elsewhere_on_that_side_is_not_held_to_centre():
+    result = _parts()
+    # C sits on the row of A, not between A and B, because B also feeds D.
+    assert "centred-fan" not in {
+        findings.finding_id(problem)
+        for problem in dc.alignment_problems(result, "LR", ALIGNED)
+    }
+    result["links"] = [link for link in result["links"] if link["to"] != 3]
+    found = dc.alignment_problems(result, "LR", ALIGNED)
+    assert any("`C` sits 50 px from the middle of `A`, `B`" in p for p in found), found
+
+
+BALANCED = (
+    "    nodePlacementStrategy: BRANDES_KOEPF\n    nodePlacementAlignment: BALANCED\n"
+)
+
+
+def test_the_house_placement_lines_up_what_the_old_placement_left_off_centre(
+    tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    parts = ROOT / "tests" / "fixtures" / "parts.yaml"
+    result = CliRunner().invoke(
+        app, ["graph", "write", str(parts), "--out", str(tmp_path)]
+    )
+    assert result.exit_code == 0, result.output
+    written = (tmp_path / "parts.mmd").read_text(encoding="utf-8")
+    assert BALANCED in written, "the house front sets the balanced placement"
+    layouts = {
+        "house": written,
+        "network_simplex": written.replace(BALANCED, ""),
+        "dagre": written.replace("config:\n", "config:\n  layout: dagre\n", 1),
+        "merged": written.replace(BALANCED, BALANCED + "    mergeEdges: true\n"),
+    }
+    settings = config.load()
+    rendered = dc.render(
+        [dc.Block(name, source) for name, source in layouts.items()],
+        bundle.path(settings),
+        PAGE.limits["column"],
+        settings,
+    )
+    said = {
+        name: dc.alignment_problems(measured, "LR", ALIGNED)
+        for name, measured in zip(layouts, rendered, strict=True)
+    }
+    found = {
+        name: sorted({findings.finding_id(problem) for problem in problems})
+        for name, problems in said.items()
+    }
+    # Two in-arrows on one side of a box attach either side of its middle, and
+    # the box lines up with one of them, so its rank sits 9 px off the row:
+    # inside the A5 limit.
+    assert found["house"] == []
+    assert found["network_simplex"] == ["centred-fan"]
+    assert "row-line" in found["dagre"]
+    # Merged arrows join the matcher's line to the bus the field scanners
+    # split from, so it reads as an arrow on to the formats.
+    assert said["merged"] == [
+        "[implied-arrow] A6 arrows drawn as one line read as Matcher primitive -> "
+        "Formats and nesting parser, an arrow the diagram doesn't have"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("merrow_yaml", "code", "said"),
+    [
+        ("", 0, ["ok    flow.mmd", "warn [same-size] A2", "0 failing, 1 warned"]),
+        # A reference layer's list adds to the base one, so null clears it.
+        (
+            "profiles:\n  house:\n    lint: {warn: null}\n",
+            1,
+            ["FAIL  flow.mmd", "        [same-size] A2", "1 failing, 0 warned"],
+        ),
+    ],
+    ids=["house_warns", "a_profile_that_fails_it"],
+)
+def test_an_alignment_finding_warns_unless_the_profile_fails_it(
+    tmp_path, monkeypatch, capsys, merrow_yaml, code, said
+):
+    monkeypatch.chdir(tmp_path)
+    repo = tmp_path / "realm"
+    repo.mkdir()
+    (repo / "merrow.yaml").write_text(merrow_yaml, encoding="utf-8")
+    monkeypatch.setenv("MERROW_REFERENCES", f'["{repo}"]')
+    # A cylinder and a two-line box in one rank differ in height.
+    Path("flow.mmd").write_text(
+        GOOD + '    sources -->|rejects| dead["Dead letter<br/>topic"]\n',
+        encoding="utf-8",
+    )
+    assert dc.main(["flow.mmd"]) == code
+    out = capsys.readouterr().out
+    for line in said:
+        assert line in out, out
+
+
+@pytest.mark.parametrize(
+    ("arrows", "joins", "implied"),
+    [
+        ([("A", "C"), ("B", "C")], [(0, 1)], []),
+        ([("B", "C"), ("B", "D")], [(0, 1)], []),
+        (
+            [("A", "C"), ("B", "C"), ("B", "D")],
+            [(0, 1), (1, 2)],
+            ["A -> D"],
+        ),
+        ([("A", "C"), ("B", "D")], [(0, 1)], ["A -> D", "B -> C"]),
+        ([("A", "C"), ("B", "C"), ("B", "D")], [], []),
+        ([("A", "B"), ("B", "A")], [(0, 1)], []),
+        ([], [], []),
+    ],
+    ids=[
+        "fan_in",
+        "fan_out",
+        "fan_in_joined_to_a_fan_out",
+        "two_arrows_on_one_line",
+        "nothing_shared",
+        "a_two_way_pair",
+        "no_arrows",
+    ],
+)
+def test_arrows_drawn_as_one_line_imply_every_source_to_every_target(
+    arrows, joins, implied
+):
+    result = {"arrows": [list(arrow) for arrow in arrows], "joins": joins}
+    assert dc.implied_arrows(result) == implied
+    found = dc.alignment_problems(result, "LR", ALIGNED)
+    assert [findings.finding_id(problem) for problem in found] == [
+        "implied-arrow"
+    ] * len(implied)
