@@ -1,6 +1,5 @@
 """merrow command line: `merrow <noun> <verb>`."""
 
-import importlib
 import json
 import re
 import shutil
@@ -24,6 +23,7 @@ from merrow import (
     config,
     destination,
     objects,
+    packs,
     patterns,
     profile,
     render,
@@ -31,15 +31,10 @@ from merrow import (
     write,
 )
 from merrow.lint import diagram_check, findings
-from merrow.model import Limits
 from merrow.sources import lock
 
 app = Typer(help="Style, render and lint Mermaid diagrams.", no_args_is_help=True)
 # The modules each extra brings, which a core install lacks.
-EXTRAS = {
-    "render": ("playwright.sync_api", "scalo.http", "httpx", "stamina"),
-    "packs": ("nvchecker", "pypdfium2", "pydot", "scalo.http", "httpx", "stamina"),
-}
 config_app = Typer(help="The resolved configuration.", no_args_is_help=True)
 tools_app = Typer(
     help="The pinned Mermaid bundle and browser render runs on.", no_args_is_help=True
@@ -76,17 +71,13 @@ def _needs(extra: str, command: str) -> None:
     Raises:
         Exit: Code 2, a module of the extra is missing.
     """
-    for module in EXTRAS[extra]:
-        try:
-            # The names come from the EXTRAS constant above, never from input.
-            importlib.import_module(module)  # nosemgrep
-        except ModuleNotFoundError:
-            print(
-                f"merrow: {command} needs merrow[{extra}]: "
-                "uv tool install --python 3.15 'merrow[all]'",
-                file=sys.stderr,
-            )
-            raise Exit(2) from None
+    if not packs.installed(extra):
+        print(
+            f"merrow: {command} needs merrow[{extra}]: "
+            "uv tool install --python 3.15 'merrow[all]'",
+            file=sys.stderr,
+        )
+        raise Exit(2)
 
 
 @config_app.command("get")
@@ -164,48 +155,18 @@ def pack_build(
         BadParameter: An unknown source or format, or `--from` with several sources.
     """
     _needs("packs", "pack build")
-    from merrow.convert import CONVERTERS
-    from merrow.sources.fetch import write_atomic
-
     settings = config.load()
-    sources = config.sources(settings)
     if from_path and len(source_ids) > 1:
         raise BadParameter("--from builds one source: name only that one")
+    known = config.sources(settings)
     for source_id in source_ids:
-        source = sources.get(source_id)
-        if source is None:
+        if source_id not in known:
             raise BadParameter(f"no source {source_id!r} in the sources config")
-        if source.format not in CONVERTERS:
-            known = ", ".join(sorted(CONVERTERS))
-            raise BadParameter(
-                f"source {source_id!r} has format {source.format!r}, not one of {known}"
-            )
-    limits = config.limits(settings)
     for source_id in source_ids:
-        source = sources[source_id]
-        download = from_path or _fetch_locked(settings, source_id, limits)
-        built = CONVERTERS[source.format](download, source, limits)
-        packs = config.packs_dir(settings)
-        out = packs / built.name
-        if out.parent.resolve() != packs.resolve():
-            raise MerrowError(
-                f"source {source_id!r} builds {built.name}, outside {packs}"
-            )
-        data = json.dumps(built.data, separators=(",", ":")).encode("utf-8")
-        write_atomic(out, data)
-        report = {"pack": str(out), "bytes": out.stat().st_size, **built.report}
-        print(json.dumps(report))
-
-
-def _fetch_locked(settings: Any, source_id: str, limits: Limits) -> Path:
-    pin = lock.pins(settings.get("lock")).get(source_id)
-    if pin is None:
-        raise BadParameter(
-            f"source {source_id!r} has no lock entry: run `merrow source update`"
-        )
-    from merrow.sources import fetch
-
-    return fetch.fetch(config.cache_dir(settings), source_id, pin, limits)
+        try:
+            print(json.dumps(packs.build(settings, source_id, from_path)))
+        except packs.UnlockedError as error:
+            raise BadParameter(str(error)) from error
 
 
 @source_app.command("update")
@@ -245,7 +206,10 @@ def source_fetch(
     pins = lock.pins(settings.get("lock"))
     limits = config.limits(settings)
     for source_id in source_ids or sorted(pins):
-        path = _fetch_locked(settings, source_id, limits)
+        try:
+            path = packs.fetch_locked(settings, source_id, limits)
+        except packs.UnlockedError as error:
+            raise BadParameter(str(error)) from error
         print(json.dumps({"source": source_id, "path": str(path)}))
 
 
@@ -273,6 +237,9 @@ def diagram_render(
     pages = destination.load(settings, where or None).themes
     found = [(path, item) for path in files for item in render.diagrams(path)]
     _one_name_each([(path, item.name) for path, item in found])
+    packs.ensure_for(
+        settings, [ref for _, item in found for ref in packs.mermaid_refs(item.source)]
+    )
     by_ref = objects.by_class_name(objects.library(settings))
     looks = apply.Looks(settings, pages, by_ref, profile.load(settings))
     items = []
@@ -308,11 +275,23 @@ def _written(
         ValueError: The file isn't YAML or JSON, or its graph or objects can't be drawn.
     """
     found = spec.read(path)
+    graph = spec.graph(found, patterns.library(settings))
+    named = [part.object for part in (*graph.nodes, *graph.groups) if part.object]
+    icons = [
+        str(fields["icon"]) for fields in found.objects.values() if fields.get("icon")
+    ]
+    icons += [
+        library[ref].icon for ref in named if ref in library and library[ref].icon
+    ]
+    if packs.ensure_for(
+        settings, [*(ref for ref in named if ref not in library), *icons]
+    ):
+        loaded.clear()
+        library = objects.library(settings)
     key = (name or found.profile, theme)
     if key not in loaded:
         loaded[key] = profile.load(settings, key[0], theme, pages)
     shown = loaded[key]
-    graph = spec.graph(found, patterns.library(settings))
     own = {key: objects.entry(key, fields) for key, fields in found.objects.items()}
     source = write.diagram(
         graph,
@@ -341,7 +320,6 @@ def graph_validate(
     settings = config.load()
     loaded: Loaded = {}
     library = objects.library(settings)
-    names = frozenset(objects.by_class_name(library))
     report = {}
     for path in files:
         try:
@@ -349,6 +327,7 @@ def graph_validate(
         except ValueError as error:
             report[str(path)] = [str(error)]
             continue
+        names = frozenset(objects.by_class_name(objects.library(settings)))
         block = diagram_check.Block(path.name, source, None, None)
         found = diagram_check.source_problems(
             block, diagram_check.CLASS_LINES, shown, names
@@ -521,6 +500,13 @@ def diagram_apply(
     no partner exits 2 with the reason, and no file is written.
     """
     settings = config.load()
+    refs = [
+        ref
+        for path in files
+        if path.is_file()
+        for ref in packs.mermaid_refs(path.read_text(encoding="utf-8"))
+    ]
+    packs.ensure_for(settings, refs)
     shown = profile.load(settings, name or None)
     by_ref = objects.by_class_name(objects.library(settings))
     planned = {}

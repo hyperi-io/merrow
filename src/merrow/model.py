@@ -33,6 +33,11 @@ class Source:
     check: Mapping[str, Any] | None = None
     options: Mapping[str, Any] = field(default_factory=dict)
 
+    @property
+    def pack(self) -> str:
+        """Return the name of the pack this source builds: a PPTX toolkit gives group styles."""
+        return f"{self.prefix}-groups" if self.format == "pptx" else self.prefix
+
     @classmethod
     def from_config(
         cls,

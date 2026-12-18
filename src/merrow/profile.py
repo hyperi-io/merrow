@@ -8,6 +8,7 @@ from typing import Any
 
 from merrow import config, iconpack
 from merrow.lint import findings
+from merrow.packs import ensure as ensure_pack
 
 # A DTCG alias: a dotted token path in braces. A CSS rule's braces never hold one.
 _ALIAS = re.compile(r"\{([A-Za-z][\w-]*(?:\.[\w-]+)+)\}")
@@ -190,8 +191,11 @@ def _icon_facts(settings: Any, packs: Sequence[str]) -> dict[str, tuple[int, str
     Aliases are included. An icon with no fill colour has an empty one.
 
     Raises:
-        FileNotFoundError: A pack isn't built.
+        FileNotFoundError: A pack isn't built and no source could build it.
     """
+    if packs != "all":
+        for name in packs:
+            ensure_pack(settings, name)
     files = config.pack_files(settings)
     found = {}
     for name in files if packs == "all" else packs:
@@ -224,8 +228,9 @@ def _group_boundaries(
     AWS's custom group for one service takes that service's category colour.
 
     Raises:
-        FileNotFoundError: The pack isn't built.
+        FileNotFoundError: The pack isn't built and no source could build it.
     """
+    ensure_pack(settings, styles["pack"])
     path = config.pack_files(settings).get(styles["pack"])
     if path is None:
         missing = config.packs_dir(settings) / f"{styles['pack']}.json"
