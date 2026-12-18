@@ -26,6 +26,8 @@ class Destination:
         link: An image's link, `{diagram.name}` and `{theme.name}` left to fill.
         fence_config: The Mermaid config its renderer draws a fence with, over
             `render.mermaid_config`, so lint lays a fence out as readers see it.
+        chart: How a chart is drawn here: `scale`, `png`, `png_scales`,
+            `frame` and `max_rows`.
     """
 
     name: str
@@ -34,6 +36,7 @@ class Destination:
     mermaid: str
     link: str
     fence_config: Mapping[str, Any] = field(default_factory=dict)
+    chart: Mapping[str, Any] = field(default_factory=dict)
 
     def images(self, icons: bool) -> bool:
         """Return whether a diagram is published here as images, not a fence.
@@ -130,4 +133,5 @@ def load(settings: Any, name: str | None = None) -> Destination:
         mermaid,
         str(images.get("link") or ""),
         dict(entry.get("fence_config") or {}),
+        dict(entry.get("chart") or {}),
     )

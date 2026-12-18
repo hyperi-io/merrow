@@ -91,3 +91,7 @@ def test_tools_ensure_reports_the_version_the_shipped_lock_pins(monkeypatch, tmp
     report = json.loads(result.output.strip().splitlines()[-1])
     assert report["mermaid"] == pinned_version
     assert report["bundle"].endswith("mermaid.min.js")
+    for package, file in (("vega", "vega.min.js"), ("vega-lite", "vega-lite.min.js")):
+        pinned = lock["packages"][f"node_modules/{package}"]["version"]
+        assert report["charts"][package]["version"] == pinned
+        assert report["charts"][package]["bundle"].endswith(file)

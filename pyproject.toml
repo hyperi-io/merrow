@@ -22,7 +22,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-render = ["httpx>=0.28.1", "playwright>=1.64.1", "scalo[http]>=2.32.20", "stamina>=26.1"]
+render = [
+    "brotlicffi>=1.2.1.0",
+    "fonttools>=4.69.1",
+    "httpx>=0.28.1",
+    "playwright>=1.64.1",
+    "scalo[http]>=2.32.20",
+    "stamina>=26.1",
+]
 packs = [
     "httpx>=0.28.1",
     "nvchecker>=2.22",

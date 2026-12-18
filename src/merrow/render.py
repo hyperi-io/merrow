@@ -149,6 +149,35 @@ class Session:
 
 
 @contextlib.contextmanager
+def page(
+    settings: Any, scripts: Sequence[Path], column: int = 0, head: str = ""
+) -> Generator[tuple[Any, str]]:
+    """Yield an offline page running `scripts` and the browser's name, closing it however the block ends.
+
+    `column` is the page width a laid-out drawing is measured in, 0 for any.
+    `head` is markup for the page's head, such as a font's `@font-face`.
+    """
+    # Imported here so the steps that need no page run without playwright.
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as driver:
+        shown, name = browser.launch(driver, settings)
+        try:
+            opened = shown.new_page(
+                viewport={"width": (column or 1240) + 40, "height": 700}
+            )
+            browser.offline(opened)
+            opened.set_content(
+                f'<!doctype html><head>{head}</head><div id="o" style="width:{column or 1240}px;padding:16px"></div>'
+            )
+            for script in scripts:
+                opened.add_script_tag(path=str(script))
+            yield opened, name
+        finally:
+            shown.close()
+
+
+@contextlib.contextmanager
 def session(
     settings: Any, column: int = 0, script: Path | None = None
 ) -> Generator[Session]:
@@ -157,27 +186,12 @@ def session(
     `column` is the page width a laid-out diagram is measured in, 0 for any.
     `script` is a Mermaid bundle in place of the pinned one.
     """
-    # Imported here so the steps that need no page run without playwright.
-    from playwright.sync_api import sync_playwright
-
-    with sync_playwright() as driver:
-        shown, name = browser.launch(driver, settings)
-        try:
-            page = shown.new_page(
-                viewport={"width": (column or 1240) + 40, "height": 700}
-            )
-            browser.offline(page)
-            page.set_content(
-                f'<!doctype html><div id="o" style="width:{column or 1240}px;padding:16px"></div>'
-            )
-            page.add_script_tag(path=str(script or bundle.path(settings)))
-            packs = config.pack_files(settings)
-            page.evaluate(
-                _PACKS, [pack.data for pack in iconpack.read_all(packs.values())]
-            )
-            yield Session(page, name, settings)
-        finally:
-            shown.close()
+    with page(settings, [script or bundle.path(settings)], column) as (opened, name):
+        packs = config.pack_files(settings)
+        opened.evaluate(
+            _PACKS, [pack.data for pack in iconpack.read_all(packs.values())]
+        )
+        yield Session(opened, name, settings)
 
 
 def render(

@@ -2,5 +2,33 @@
   "$description": "merrow house profile tokens for a dark render, over house.tokens.json. Nodes and icons stay on light cards, so only text on the page itself changes.",
   "color": {
     "page-ink": { "$type": "color", "$value": "#E2E8F0", "$description": "An icon's label on the dark page" }
+  },
+  "chart": {
+    "canvas": { "$type": "color", "$value": "#0D1117" },
+    "ink": { "$type": "color", "$value": "#E6EDF3" },
+    "muted": { "$type": "color", "$value": "#8B949E" },
+    "grid": { "$type": "color", "$value": "#2D333B" },
+    "range": { "$type": "color", "$value": "#1E3A52" },
+    "loss": { "$type": "color", "$value": "#FF8F5A" },
+    "wash": { "$type": "color", "$value": "#161B22" },
+    "category": {
+      "1": { "$type": "color", "$value": "#56B4E9" },
+      "4": { "$type": "color", "$value": "#0072B2" }
+    },
+    "category-text": {
+      "1": { "$type": "color", "$value": "#56B4E9" },
+      "2": { "$type": "color", "$value": "#009E73" },
+      "3": { "$type": "color", "$value": "#CC79A7" },
+      "4": { "$type": "color", "$value": "#4D9DE0" }
+    },
+    "ramp": {
+      "low": { "$type": "color", "$value": "#12263A" },
+      "high": { "$type": "color", "$value": "#56B4E9" }
+    },
+    "warm": {
+      "low": { "$type": "color", "$value": "#3D2516" },
+      "high": { "$type": "color", "$value": "#F0883E" },
+      "on-high": { "$type": "color", "$value": "#0D1117" }
+    }
   }
 }

@@ -47,5 +47,69 @@
     "$description": "SVG stroke-dasharray values: dash then gap, in px",
     "ext": { "$value": "5 4" },
     "boundary": { "$value": "6 4" }
+  },
+  "chart": {
+    "$description": "Charts: canvas, text, marks and type. Text meets 4.5:1 and marks 3:1 on the canvas. Gridlines and the range mark sit near 1.5:1, behind the data. A matplotlib chart copies these values.",
+    "canvas": { "$type": "color", "$value": "#FFFFFF" },
+    "ink": { "$type": "color", "$value": "#000647", "$description": "Titles, labels and value labels" },
+    "muted": { "$type": "color", "$value": "#6B7280", "$description": "Second label lines, ticks and axis titles" },
+    "grid": { "$type": "color", "$value": "#D3D3D3", "$description": "Gridlines, exempt from the 3:1 mark floor" },
+    "parity": { "$type": "color", "$value": "{chart.ink}", "$description": "The rule at parity, such as 1x" },
+    "range": { "$type": "color", "$value": "#D3E3F0", "$description": "A faint secondary mark, such as the spread behind a dot, whose ends carry their values in text" },
+    "loss": { "$type": "color", "$value": "#C2410C", "$description": "A value on the wrong side of parity, mark and text" },
+    "wash": { "$type": "color", "$value": "#F1F3F6", "$description": "A neutral cell or panel" },
+    "category": {
+      "1": { "$type": "color", "$value": "#0072B2" },
+      "2": { "$type": "color", "$value": "#009E73" },
+      "3": { "$type": "color", "$value": "#CC79A7" },
+      "4": { "$type": "color", "$value": "#000000" }
+    },
+    "category-text": {
+      "$description": "Text in a category's colour: a shade of it that meets 4.5:1",
+      "1": { "$type": "color", "$value": "#0072B2" },
+      "2": { "$type": "color", "$value": "#007A5A" },
+      "3": { "$type": "color", "$value": "#A8507F" },
+      "4": { "$type": "color", "$value": "#000000" }
+    },
+    "ramp": {
+      "$description": "A sequential scale, low to high",
+      "low": { "$type": "color", "$value": "#E8F1F8" },
+      "high": { "$type": "color", "$value": "#0072B2" }
+    },
+    "warm": {
+      "$description": "A cost scale, neutral to costly, and the text on its high end",
+      "low": { "$type": "color", "$value": "#FCE3D3" },
+      "high": { "$type": "color", "$value": "#C2410C" },
+      "on-high": { "$type": "color", "$value": "#FFFFFF" }
+    },
+    "font": {
+      "family": { "$type": "fontFamily", "$value": "{font.family}" },
+      "title": { "$type": "fontFamily", "$value": "{chart.font.family}", "$description": "The title's face: a brand profile's display face" }
+    },
+    "size": {
+      "title": { "$type": "dimension", "$value": "17px" },
+      "subtitle": { "$type": "dimension", "$value": "12.5px" },
+      "label": { "$type": "dimension", "$value": "13px" },
+      "small": { "$type": "dimension", "$value": "11.5px" },
+      "value": { "$type": "dimension", "$value": "12.5px" },
+      "tick": { "$type": "dimension", "$value": "12px" }
+    },
+    "weight": {
+      "title": { "$type": "number", "$value": 650 },
+      "label": { "$type": "number", "$value": 500 },
+      "value": { "$type": "number", "$value": 600 }
+    },
+    "mark": {
+      "point": { "$type": "number", "$value": 70, "$description": "A dot's area, in square px" },
+      "stem": { "$type": "dimension", "$value": "1.5px" },
+      "parity": { "$type": "dimension", "$value": "1.25px" },
+      "grid": { "$type": "dimension", "$value": "0.75px" },
+      "range": { "$type": "dimension", "$value": "9px" },
+      "row": { "$type": "dimension", "$value": "40px", "$description": "One row of a dot plot or bar chart" },
+      "gap": { "$type": "dimension", "$value": "16px", "$description": "Row labels to the plot" },
+      "label-gap": { "$type": "dimension", "$value": "4px", "$description": "A dot's edge to its value label" },
+      "width": { "$type": "dimension", "$value": "440px", "$description": "The plot, its labels outside it" },
+      "cell": { "$type": "dimension", "$value": "66px", "$description": "One heatmap cell's width" }
+    }
   }
 }

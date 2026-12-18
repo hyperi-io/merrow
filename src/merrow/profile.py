@@ -414,6 +414,59 @@ def _check_layout(name: str, entry: Mapping[str, Any]) -> None:
         )
 
 
+def _themed(settings: Any, name: str, theme: str | None) -> dict[str, Any]:
+    """Return a profile's entry, the one it extends under it and its `theme` entry over it.
+
+    Raises:
+        ProfileError: The profile, or one it extends, isn't defined.
+    """
+    entry = extended(settings.get("profiles") or {}, name)
+    return _merge(entry, (entry.get("themes") or {}).get(theme) or {})
+
+
+def _scope(
+    settings: Any,
+    entry: Mapping[str, Any],
+    theme: str | None,
+    pages: Mapping[str, Mapping[str, Any]] | None,
+) -> dict[str, str]:
+    """Return every token a profile entry's files define, aliases unresolved, by dotted path.
+
+    Raises:
+        FileNotFoundError: A token file is in no reference repo and not in merrow.
+    """
+    pages = pages or settings.get("render")["themes"]
+    page = pages.get(theme) or next(iter(pages.values()))
+    scope: dict[str, str] = {"page.background": str(page["background"])}
+    font = _font(settings)
+    for relative in entry.get("tokens") or ():
+        path = config.data_file(settings, relative)
+        tree = json.loads(path.read_text(encoding="utf-8"))
+        scope.update(tokens(tree))
+        if font:
+            scope.update({key: font for key, _ in tokens(tree, kind="fontFamily")})
+    return scope
+
+
+def token_scope(
+    settings: Any,
+    name: str | None = None,
+    theme: str | None = None,
+    pages: Mapping[str, Mapping[str, Any]] | None = None,
+) -> dict[str, str]:
+    """Return a profile's tokens in a theme, by dotted path, every alias resolved.
+
+    It needs only the profile's `tokens`, so a profile made for charts alone loads.
+
+    Raises:
+        ProfileError: The profile isn't defined, or a token names one that isn't.
+        FileNotFoundError: A token file is in no reference repo and not in merrow.
+    """
+    entry = _themed(settings, name or str(settings.get("profile")), theme)
+    scope = _scope(settings, entry, theme, pages)
+    return {key: resolve(value, scope) for key, value in scope.items()}
+
+
 def load(
     settings: Any,
     name: str | None = None,
@@ -435,19 +488,9 @@ def load(
         FileNotFoundError: A token file is in no reference repo and not in merrow.
     """
     name = name or str(settings.get("profile"))
-    entry = extended(settings.get("profiles") or {}, name)
-    entry = _merge(entry, (entry.get("themes") or {}).get(theme) or {})
+    entry = _themed(settings, name, theme)
     _required(name, entry)
-    pages = pages or settings.get("render")["themes"]
-    page = pages.get(theme) or next(iter(pages.values()))
-    scope: dict[str, str] = {"page.background": str(page["background"])}
-    font = _font(settings)
-    for relative in entry["tokens"]:
-        path = config.data_file(settings, relative)
-        tree = json.loads(path.read_text(encoding="utf-8"))
-        scope.update(tokens(tree))
-        if font:
-            scope.update({key: font for key, _ in tokens(tree, kind="fontFamily")})
+    scope = _scope(settings, entry, theme, pages)
     order = list(entry["class_properties"])
     defaults = entry.get("class_defaults") or {}
     class_lines, icon_lines = [], []
