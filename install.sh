@@ -95,7 +95,7 @@ main() {
     else
         "${merrow}" tools ensure
     fi
-    command -v merrow >/dev/null 2>&1 || uv tool update-shell
+    uv tool update-shell
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then

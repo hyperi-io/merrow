@@ -1,0 +1,1785 @@
+# Source register: every publisher source found for industry-standard diagrams.
+# One record a package: where it downloads from, its version and how a new one
+# is detected, what it holds, its terms quoted from the publisher, and whether the
+# converted pack may be committed. src/merrow/sources.yaml is what merrow builds.
+# A yes verdict still needs the attribution the licence asks for. Unclear is a
+# legal call, not a default.
+Cloud providers:
+- publisher: AWS
+  package: Architecture Icon package
+  format: svg
+  url: https://d1.awsstatic.com/onedam/marketing-channels/website/public/shared/architecture-icon-release/Icon-package_07312026.5846e92413caa21490223536cc97f1269e44fa92.zip
+  version: 07312026 (Q3 2026), Last-Modified 2026-08-06
+  version_check: versioned filename `Icon-package_MMDDYYYY.<hash>.zip` on <https://aws.amazon.com/architecture/icons/>
+    (quarterly, hash in name so no stable URL)
+  contents: 3620 SVG files (service, resource, category, group icons, per-size artwork 16/32/48/64)
+  licence_terms: '"We allow customers and partners to use these toolkits and assets to create architecture
+    diagrams." "You can also put icons in materials like whitepapers, presentations, data sheets, and
+    posters." (https://aws.amazon.com/architecture/icons/) No redistribution grant'
+  modification_terms: 'deck: don''t crop, flip, rotate or change shapes (see docs/icon-sources.md)'
+  renders: AWS service + resource icons
+  commit_verdict: No (no redistribution grant)
+  downloaded_to: aws/07312026/Icon-package_07312026.zip sha256 d2d166c4...dc6526 (14M)
+- publisher: AWS
+  package: PPTx toolkits (light + dark decks)
+  format: pptx
+  url: https://d1.awsstatic.com/onedam/marketing-channels/website/public/shared/architecture-icon-release/Microsoft-PPTx-toolkits_07312026.1c286c4a809a3cf2902c88ff63bf7dd1fa3cd55d.zip
+  version: '07312026'
+  version_check: same page, filename `Microsoft-PPTx-toolkits_MMDDYYYY.<hash>.zip`
+  contents: '2 decks (Dark-BG 9.1M, Light-BG 13.3M): icons, 19 group frames (Region/VPC/subnet), usage
+    rules'
+  licence_terms: as above
+  modification_terms: as above
+  renders: AWS group/container styles + icons
+  commit_verdict: 'No'
+  downloaded_to: aws/07312026/Microsoft-PPTx-toolkits_07312026.zip sha256 49b19b5c...918221 (19M)
+- publisher: AWS
+  package: Visio / draw.io
+  url: 'none from AWS. Third-party: <https://app.diagrams.net/?splash=0&libs=aws4>'
+  version_check: n/a
+  contents: AWS page lists draw.io, Figma, Cloudcraft etc as third-party tools only
+  downloaded_to: not downloaded
+- publisher: Microsoft Azure
+  package: Azure Public Service Icons V25
+  format: svg
+  url: https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip
+  version: V25, Nov 2026 (Last-Modified 2026-11-05, page ms.date 2026-07-09)
+  version_check: 'filename `Azure_Public_Service_Icons_V<n>.zip` on <https://learn.microsoft.com/en-us/azure/architecture/icons/>
+    plus ETag on current URL. Page source: GitHub commits on MicrosoftDocs/architecture-center docs/icons/index.md'
+  contents: 644 icons. No group styles
+  licence_terms: '"Microsoft permits the use of these icons in architectural diagrams, training materials,
+    or documentation. You can copy, distribute, and display the icons only for the permitted use unless
+    granted explicit permission by Microsoft. Microsoft reserves all other rights."'
+  modification_terms: '"Don''t crop, flip, or rotate icons." "Don''t distort or change icon shape in any
+    way."'
+  renders: Azure service icons
+  commit_verdict: 'Unclear (distribution allowed "only for the permitted use": legal call)'
+  downloaded_to: 'CT: not downloaded. The page says "There are no plans to provide these icons as Visio
+    stencils."'
+- publisher: Microsoft Azure (THIRD-PARTY)
+  package: xeeva/Visio-Azure
+  format: vssx
+  url: https://github.com/xeeva/Visio-Azure/releases/download/V-5.0/Visio-Azure_V-5.0.zip
+  version: V-5.0, release 2026-05-15 (last commit ac2abdd 2026-06-19)
+  version_check: 'GitHub releases API: <https://api.github.com/repos/xeeva/Visio-Azure/releases/latest>.
+    Release ships a .sha256 asset'
+  contents: '20 .vssx (17 groups + All-Icons + Drawing-Resources, Metric and US builds). README: "1,764
+    masters", repo description says "1,259 icons". 9 connection points, 7 shape-data fields, 27 dark-mode
+    -DM variants'
+  licence_terms: 'repo LICENSE GPL-3.0. README: "The icon artwork is copyright Microsoft Corporation...
+    you may use the icons in diagrams, but you may not alter them" and "not affiliated with, sponsored
+    by, or endorsed by Microsoft Corporation" (https://github.com/xeeva/Visio-Azure)'
+  modification_terms: 'GPL-3.0 on the stencil work. Artwork still under Microsoft terms. CHANGES the artwork:
+    "every icon''s longer side scales to 20 mm", pipeline "scan -> normalise -> scale" plus gradient/viewBox
+    fixes and dark-mode variants. That is rescaling, which C5 forbids'
+  renders: Azure icons as Visio masters with connection points
+  commit_verdict: No (GPL does not cover Microsoft artwork, and the rescaled artwork breaks C5. Use as
+    a reference for connection-point layout only)
+  downloaded_to: visio-azure/V-5.0/Visio-Azure_V-5.0.zip sha256 d9f60723...1d86 (17.8M, matches the release
+    .sha256)
+- publisher: AWS (THIRD-PARTY)
+  package: monbrey/aws-visio-stencils
+  format: vssx
+  url: https://github.com/monbrey/aws-visio-stencils
+  version: no release, last commit 5f14b750 2022-06-03
+  version_check: GitHub commits API on main (dormant since 2022)
+  contents: 7 .vssx in "Architecture Service Icons" (Analytics, App Integration, Compute, Containers,
+    Database, Mgmt and Governance, Storage), README says work in progress
+  licence_terms: 'repo LICENSE MIT. README: "Visio stencils based on the AWS Asset Package, since Amazon
+    no longer provides these." Repackages AWS artwork'
+  modification_terms: MIT on the repo. AWS artwork keeps AWS terms (no redistribution grant)
+  renders: partial AWS icons as Visio masters
+  commit_verdict: No (repackaged AWS artwork, stale 2022, partial)
+  downloaded_to: not downloaded (stale, partial)
+- publisher: AWS (THIRD-PARTY)
+  package: xavisan/AWS-Architecture-Icons_Visio_20190219
+  format: vssx
+  url: https://github.com/xavisan/AWS-Architecture-Icons_Visio_20190219
+  version: copy of AWS 2019-02-19 Visio release, last commit 44108a1d 2020-04-08
+  version_check: none (frozen copy)
+  contents: about 25 category .vssx incl _Groups (count not verified)
+  licence_terms: no LICENSE (GitHub license null). Copy of AWS's old official Visio set
+  modification_terms: no terms found
+  renders: 2019-era AWS icons and groups in Visio
+  commit_verdict: No (rehosted AWS artwork, no licence, 7 years stale)
+  downloaded_to: not downloaded
+- publisher: Microsoft 365
+  package: 2024 content icons
+  format: svg
+  url: <https://go.microsoft.com/fwlink/?linkid=869455> (-> download.microsoft.com/.../2024-microsoft-365-content-icons.zip)
+  version: 2024, Last-Modified 2025-02-06
+  version_check: 'fwlink redirect target filename + ETag. Page is archived/retired (is_retired: true),
+    expect no updates'
+  contents: 967 SVG
+  licence_terms: '"Microsoft permits the use of these icons in architectural diagrams, training materials,
+    or documentation. You may copy, distribute, and display the icons only for the permitted use unless
+    granted explicit permission by Microsoft. Microsoft reserves all other rights." (https://learn.microsoft.com/en-us/microsoft-365/solutions/architecture-icons-templates)'
+  modification_terms: no modification terms on page
+  renders: M365 concept/product icons
+  commit_verdict: Unclear (as Azure)
+  downloaded_to: microsoft-365/2026-11-17/m365-svg.zip sha256 522c4d43...5c547a
+- publisher: Microsoft 365
+  package: 2024 Visio templates and stencils
+  format: vssx + vstx
+  url: <https://go.microsoft.com/fwlink/?linkid=2056186> (-> 2024-microsoft-365-content-VisioTemplates.zip)
+  version: 2024, Last-Modified 2025-02-06
+  version_check: as above
+  contents: '20 .vssx (msftblue + teamspurple sets: arrows, clouds, comms, concepts, devices, docs, people,
+    security, palettes) + 4 .vstx (drawing, 3 poster sizes)'
+  licence_terms: as above
+  modification_terms: as above
+  renders: M365 diagrams, Visio template pages
+  commit_verdict: Unclear
+  downloaded_to: microsoft-365/2026-11-17/m365-visio.zip sha256 5ed0a993...6ef22
+- publisher: Microsoft Power Platform
+  package: Power Platform icons
+  format: svg
+  url: https://download.microsoft.com/download/498606aa-6d27-4f13-aa5c-1401078c153b/Power-Platform-icons-scalable.zip
+  version: Dec 2025 (page ms.date 2025-12-18)
+  version_check: '"Icon updates" table + ms.date on <https://learn.microsoft.com/en-us/power-platform/guidance/icons>,
+    ETag on URL'
+  contents: not counted (not downloaded)
+  licence_terms: same Microsoft text as M365 ("You may copy, distribute, and display the icons only for
+    the permitted use...")
+  modification_terms: '"Don''t crop, flip, or rotate icons" "Don''t distort or change icon shape in any
+    way"'
+  renders: Power Apps/Automate/BI/Copilot Studio icons
+  commit_verdict: Unclear
+  downloaded_to: 'CT: not downloaded'
+- publisher: Microsoft Dynamics 365
+  package: Dynamics 365 icons
+  format: svg
+  url: https://download.microsoft.com/download/498606aa-6d27-4f13-aa5c-1401078c153b/Dynamics-365-icons-scalable.zip
+  version: Feb 2026 (ms.date 2026-01-23)
+  version_check: '"Icon updates" table on <https://learn.microsoft.com/en-us/dynamics365/get-started/icons>,
+    ETag'
+  contents: not counted
+  licence_terms: same Microsoft text
+  modification_terms: same Don'ts
+  renders: Dynamics 365 app icons
+  commit_verdict: Unclear
+  downloaded_to: 'CT: not downloaded'
+- publisher: Microsoft Entra
+  package: Entra architecture icons
+  format: svg + pdf-guide
+  url: https://download.microsoft.com/download/3/1/a/31a56038-856a-4489-88e4-ee5a1c4352be/Microsoft%20Entra%20architecture%20icons%20-%20Oct%202023.zip
+  version: Oct 2023
+  version_check: date in filename on <https://learn.microsoft.com/en-us/entra/architecture/architecture-icons>
+  contents: icons + branding playbook + terms (per page)
+  licence_terms: '"You might copy, distribute, and display the icons only for the permitted use unless
+    granted explicit permission by Microsoft."'
+  modification_terms: adds "Don't use Microsoft product icons in Marketing communications."
+  renders: Entra identity icons
+  commit_verdict: Unclear
+  downloaded_to: 'CT: link text is "I agree to the above terms. Download icons." not downloaded'
+- publisher: Microsoft Fabric
+  package: '@fabric-msft/svg-icons'
+  format: svg (npm)
+  url: https://registry.npmjs.org/@fabric-msft/svg-icons/-/svg-icons-12.0.0.tgz
+  version: 12.0.0, 2026-11-05
+  version_check: npm registry dist-tags.latest (https://registry.npmjs.org/@fabric-msft/svg-icons)
+  contents: 1743 SVG, no LICENSE file in tarball
+  licence_terms: 'npm metadata license "MIT". Page (https://learn.microsoft.com/en-us/fabric/fundamentals/icons):
+    same Microsoft permitted-use text, package offered "for use in Microsoft Fabric platform extension
+    development"'
+  modification_terms: same Don'ts
+  renders: Fabric product/item icons
+  commit_verdict: 'Unclear (npm says MIT, page says permitted use only: conflict)'
+  downloaded_to: fabric/12.0.0/svg-icons-12.0.0.tgz sha256 dd3fb94b...dcd38
+- publisher: Google Cloud
+  package: Core products icons
+  format: svg + png
+  url: https://services.google.com/fh/files/misc/core-products-icons.zip
+  version: no version on page
+  version_check: 'stable URL, no ETag or Last-Modified: poll content-length + sha256'
+  contents: 19 SVG + 19 PNG
+  licence_terms: no terms found (https://cloud.google.com/icons, zip contents)
+  modification_terms: no terms found
+  renders: GCP core product icons
+  commit_verdict: No (no grant)
+  downloaded_to: gcp/2026-11-17/core-products-icons.zip sha256 6531a10f...1eece
+- publisher: Google Cloud
+  package: Category icons
+  format: svg + png
+  url: https://services.google.com/fh/files/misc/category-icons.zip
+  version: as above
+  version_check: as above
+  contents: 26 SVG + 26 PNG
+  licence_terms: no terms found
+  modification_terms: no terms found
+  renders: GCP category icons
+  commit_verdict: 'No'
+  downloaded_to: gcp/2026-11-17/category-icons.zip sha256 e5bc3abd...45002
+- publisher: Google Cloud
+  package: Legacy icons (2-tone, deprecated)
+  format: svg + png
+  url: https://services.google.com/fh/files/misc/google-cloud-legacy-icons.zip
+  version: as above
+  version_check: as above
+  contents: 216 SVG + 216 PNG
+  licence_terms: no terms found
+  modification_terms: no terms found
+  renders: older per-product GCP icons
+  commit_verdict: 'No'
+  downloaded_to: gcp/2026-11-17/google-cloud-legacy-icons.zip sha256 a6d9d792...e3e9
+- publisher: Google Cloud
+  package: Product icons PDF
+  format: pdf-guide
+  url: https://services.google.com/fh/files/misc/google-cloud-product-icons.pdf
+  version: as above
+  version_check: as above
+  contents: product-to-icon mapping
+  licence_terms: no terms found
+  modification_terms: no terms found
+  renders: lookup table for product names
+  commit_verdict: 'No'
+  downloaded_to: gcp/2026-11-17/google-cloud-product-icons.pdf sha256 3cea6ac3...80a0
+- publisher: Google Cloud
+  package: Architecture diagramming tool + Slides kit
+  format: other
+  url: https://googlecloudcheatsheet.withgoogle.com/architecture
+  version: not read
+  version_check: manual only (web app, no package)
+  contents: web tool. Slides deck "Google Cloud Official Icons & Solution Architectures" seen only as
+    third-party SlideShare copies (2023)
+  licence_terms: not read from Google
+  renders: reference layouts only
+  commit_verdict: 'No'
+  downloaded_to: not downloaded (no official file URL found)
+- publisher: Oracle OCI
+  package: OCI Icons Visio stencils + template
+  format: vssx + vstx
+  url: https://docs.oracle.com/iaas/Content/Resources/Assets/OCI_Icons_Visio.zip
+  version: no version, Last-Modified 2024-04-29
+  version_check: stable URL + ETag "66301b1e-693098" / Last-Modified
+  contents: '16 .vssx (by category incl Connectors, Redwood_elements) + OCI-Diagrams.vstx + Readme. Readme:
+    stencils hold "the icons, connectors, and containers" and template has "the Oracle Redwood custom
+    color theme"'
+  licence_terms: no terms on <https://docs.oracle.com/en-us/iaas/Content/General/Reference/graphicsfordiagrams.htm>
+    or in Readme.txt
+  modification_terms: no terms found
+  renders: OCI icons, connectors, group containers
+  commit_verdict: Unclear (no terms found, default copyright)
+  downloaded_to: oracle/2026-11-17/OCI_Icons_Visio.zip sha256 f3a14ba1...99be (6.6M)
+- publisher: Oracle OCI
+  package: OCI Icons / style guide deck
+  format: pptx
+  url: https://docs.oracle.com/iaas/Content/Resources/Assets/OCI_Icons.pptx
+  version: as above
+  version_check: stable URL + ETag
+  contents: '48 slides: style guide for topologies and diagrams, icons'
+  licence_terms: as above
+  modification_terms: as above
+  renders: OCI icons + group styles + colour palette
+  commit_verdict: Unclear
+  downloaded_to: oracle/2026-11-17/OCI_Icons.pptx sha256 e18615d9...57ea (3.8M)
+- publisher: Oracle OCI
+  package: OCI Style Guide for draw.io
+  format: drawio
+  url: https://docs.oracle.com/iaas/Content/Resources/Assets/OCI-Style-Guide-for-Drawio.zip
+  version: toolkit v24.2
+  version_check: stable URL + ETag, version in inner filename
+  contents: OCI Library.xml + "OCI Architecture Diagram Toolkit v24.2.drawio" + Read-ME.drawio
+  licence_terms: as above
+  modification_terms: as above
+  renders: OCI icons + containers in draw.io XML
+  commit_verdict: Unclear
+  downloaded_to: oracle/2026-11-17/OCI-Style-Guide-for-Drawio.zip sha256 8e20646d...74e8 (6.7M)
+- publisher: IBM Cloud
+  package: IBM-Cloud/architecture-icons
+  format: svg + drawio + pptx
+  url: https://github.com/IBM-Cloud/architecture-icons/archive/refs/tags/v2.0.0.tar.gz
+  version: v2.0.0, 2025-03-18
+  version_check: 'GitHub releases API: <https://api.github.com/repos/IBM-Cloud/architecture-icons/releases/latest>'
+  contents: 271 SVG, drawio stencils 2.0 (Connectors, not-released set), 4 drawio templates (IKS/ROKS
+    multi-zone, classic + VPC), "IBM_IT Architecture diagrams kit_External.pptx"
+  licence_terms: 'no terms found: repo has no LICENSE (GitHub license null), README has no licence text'
+  modification_terms: no terms found
+  renders: IBM Cloud icons, groups, templates
+  commit_verdict: Unclear (no licence = all rights reserved)
+  downloaded_to: ibm/v2.0.0/architecture-icons-v2.0.0.tar.gz sha256 2aef1b85...b3e9 (11M)
+- publisher: IBM
+  package: Carbon icon library
+  format: svg
+  url: https://www.carbondesignsystem.com/building-blocks/foundations/icons/library
+  version: not read
+  version_check: manual (not checked)
+  contents: per-icon SVG download
+  licence_terms: not read
+  renders: generic UI icons
+  commit_verdict: not assessed
+  downloaded_to: not downloaded
+- publisher: Tencent Cloud
+  package: Product icons SVG
+  format: svg
+  url: https://dscache.tencent-cloud.cn/upload/uploader/tencent_cloud_product_icons_svg-cabb63b49a754a7417b973bec8724623f0414854.zip
+  version: no version (hash in filename)
+  version_check: 'hashed filename on <https://cloud.tencent.com/act/event/icons> (JS-rendered: needs headless
+    browser)'
+  contents: 896 SVG
+  licence_terms: no terms found on page or in zip
+  modification_terms: no terms found
+  renders: Tencent Cloud service icons
+  commit_verdict: Unclear
+  downloaded_to: tencent/2026-11-17/..._svg-cabb63b4....zip sha256 030aa75c...ddd (1.1M)
+- publisher: Tencent Cloud
+  package: Product icons PPT
+  format: pptx
+  url: https://dscache.tencent-cloud.cn/upload/uploader/tencent_cloud_product_icons_pptx-c94a46b7ed10d292445dbe22eb19ceebe5a41650.zip
+  version: as above
+  version_check: as above
+  contents: 2 .pptx
+  licence_terms: no terms found
+  modification_terms: no terms found
+  renders: icons in slides
+  commit_verdict: Unclear
+  downloaded_to: tencent/2026-11-17/..._pptx-c94a46b7....zip sha256 ff90c3a7...ab4
+- publisher: Tencent Cloud
+  package: Product icons PNG
+  format: other
+  url: https://dscache.tencent-cloud.cn/upload/uploader/tencent_cloud_product_icons_png-07b5ef3f37c0b972d8cfe9f54b0bc035b06a49b3.zip
+  version: as above
+  version_check: as above
+  contents: not counted
+  licence_terms: no terms found
+  renders: raster only
+  commit_verdict: No (SVG covers it)
+  downloaded_to: not downloaded (redundant)
+- publisher: Alibaba Cloud
+  package: Official icons via iconfont.cn
+  format: svg
+  url: https://www.iconfont.cn/user/detail?uid=6856114
+  version: not read
+  version_check: manual only (iconfont needs login)
+  contents: 'per third-party README, orange #ff6a00 set'
+  licence_terms: not read
+  renders: Alibaba service icons
+  commit_verdict: Unclear
+  downloaded_to: 'needs login: not downloaded. Old help page <https://www.alibabacloud.com/help/doc-detail/67830.htm>
+    returns 404'
+- publisher: Alibaba Cloud
+  package: mcsrainbow/alibaba-cloud-icons (THIRD-PARTY)
+  format: svg + drawio
+  url: https://github.com/mcsrainbow/alibaba-cloud-icons
+  version: no release, pushed 2026-02-10
+  version_check: GitHub commits API on main
+  contents: drawio libs EN/ZH, 2022-orange set
+  licence_terms: no LICENSE (GitHub license null)
+  renders: Alibaba icons in draw.io
+  commit_verdict: No (third-party, no licence)
+  downloaded_to: not downloaded
+- publisher: Salesforce
+  package: SLDS icons @salesforce-ux/icons
+  format: svg (npm)
+  url: https://registry.npmjs.org/@salesforce-ux/icons/-/icons-10.18.1.tgz
+  version: 10.18.1, 2026-10-29
+  version_check: npm registry dist-tags.latest
+  contents: 1798 SVG
+  licence_terms: 'License-for-icons.txt: "Creative Commons Attribution-NoDerivatives 4.0 International
+    Public License" "Share - copy and redistribute the material in any medium or format for any purpose,
+    even commercially."'
+  modification_terms: 'CC BY-ND 4.0: no derivatives (conversion to Iconify JSON may count as adaptation)'
+  renders: Salesforce UI/property icons for diagram cards
+  commit_verdict: Unclear (redistribution allowed, ND vs conversion is a legal call)
+  downloaded_to: salesforce/10.18.1/icons-10.18.1.tgz sha256 1028628a...89c9
+- publisher: Salesforce
+  package: Diagram kit of parts / Lucid shape library
+  format: other
+  url: https://architect.salesforce.com/diagrams/framework/kit-of-parts
+  version: not dated
+  version_check: manual only (HTML guide, Lucid library)
+  contents: header, cards, icons, connector rules, colour contrast rules. No file download on page
+  licence_terms: no terms on page
+  renders: Salesforce diagram style rules
+  commit_verdict: n/a (guide)
+  downloaded_to: not downloaded (Lucid needs account)
+- publisher: Cloudflare
+  package: '@cloudflare/component-icon'
+  format: other (npm, React icons)
+  url: https://registry.npmjs.org/@cloudflare/component-icon/-/component-icon-13.15.4.tgz
+  version: 13.15.4, 2026-10-06
+  version_check: npm registry dist-tags.latest
+  contents: 878 files, React icon components (not architecture icons)
+  licence_terms: npm license "BSD-3-Clause"
+  modification_terms: BSD-3
+  renders: Cloudflare product glyphs, needs extraction
+  commit_verdict: Yes, BSD-3-Clause with notice (but UI icons, not a diagram kit)
+  downloaded_to: cloudflare/13.15.4/component-icon-13.15.4.tgz sha256 45f80964...25cd
+- publisher: DigitalOcean
+  package: draw.io library (on icons.diagrams.net, "by DigitalOcean")
+  format: drawio
+  url: https://icons.diagrams.net/libs/digitalocean/1/library.xml
+  version: lib v1
+  version_check: 'stable URL, version in path (/1/): poll for /2/'
+  contents: 74 shapes
+  licence_terms: page states no licence, only "(c) DigitalOcean" (search snippet, page not read)
+  modification_terms: no terms found
+  renders: DigitalOcean product icons
+  commit_verdict: No (no grant)
+  downloaded_to: digitalocean/drawio-1/library.xml sha256 54199b1c...9177
+- publisher: OVHcloud
+  package: Product icon library + diagram guidelines (zeroheight)
+  format: other
+  url: <https://zeroheight.com/6fc8a63f7/p/49e861-iconography/b/331811> , <https://zeroheight.com/6fc8a63f7/p/831630-guidelines>
+  version: not dated
+  version_check: manual only (zeroheight site, not polled)
+  contents: 100+ product icons per OVH blog. drawio library mentioned, no href
+  licence_terms: no terms on <https://www.ovhcloud.com/en/architecture-center/toolbox/>
+  renders: OVHcloud icons + diagram rules
+  commit_verdict: Unclear
+  downloaded_to: not downloaded (zeroheight not fetched)
+Network, security, data and infrastructure:
+- publisher: Cisco
+  package: Network topology icons, Brand Center (Visio PMS3015, B/W, PPT colour, PPT icon library, EPS,
+    JPG, PDF index)
+  format: vss, pptx, other (eps/jpg), pdf-guide
+  url: <https://www.cisco.com/c/dam/en_us/about/ac50/ac47/3015VSS.zip> (also docVSS.zip, PPT_vss.zip,
+    icon-library-production-oct2016.zip, PDF_icons.zip, doc.zip, 3015_eps.zip)
+  version: no version on page, PPT file named oct2016
+  version_check: 'manual only: cisco.com returns 403 (Akamai) to scripted clients, so no ETag poll. Page
+    <https://www.cisco.com/c/en/us/about/brand-center/network-topology-icons.html>'
+  contents: 7 zips, 0.3-17 MB. Logical + conceptual icons, 3 colour treatments
+  licence_terms: '"You may use them freely, but you may not alter them." (https://www.cisco.com/c/en/us/about/brand-center/network-topology-icons.html).
+    No redistribution clause'
+  modification_terms: '"you may not alter them"'
+  renders: Cisco topology diagrams (routers, switches, firewalls, clouds)
+  commit_verdict: Unclear, since "use freely" with no redistribution grant, and no-alter bars recolour.
+    Legal call
+  downloaded_to: 'NOT downloaded: HTTP 403 Access Denied from Akamai for curl. 403 stub bodies left in
+    cisco/brand-center/'
+- publisher: Cisco
+  package: Product Visio stencils (per product family)
+  format: vss in zip
+  url: <https://www.cisco.com/c/en/us/products/visio-stencil-listing.html> (115 zips, eg /c/dam/assets/prod/visio/visio/cisco-secure-firewall-200-series.zip)
+  version: per file, 2010-2026, newest 13/Nov/2026 (Routers-Cisco 8000 Secure Router)
+  version_check: dates on listing page per file. Page scrape only (Akamai blocks direct poll)
+  contents: 115 zips, 0.1-157 MB, chassis/module shapes
+  licence_terms: '"Cisco provides this set of stencils in the public domain. Anyone can use them free
+    of charge." (Microsoft Visio Stencils for Cisco Products: User''s Guide and Q&A, 2013, <https://www.cisco.com/en/US/prod/assets/visio/product_visio_icon0900aecd800940c3.pdf>).
+    Same PDF footer: "(c) 2013 Cisco and/or its affiliates. All rights reserved."'
+  modification_terms: none found in guide
+  renders: Cisco hardware front/rear views
+  commit_verdict: 'Unclear, leaning Yes: 2013 guide says "public domain" for the product stencils, but
+    footer says all rights reserved and the guide is 13 years old. Legal call'
+  downloaded_to: 'NOT downloaded: Akamai 403 to scripted clients'
+- publisher: Cisco (third-party)
+  package: xeeva/Visio-Cisco, community rebuild of Cisco icons
+  format: vssx, svg, png
+  url: https://github.com/xeeva/Visio-Cisco/archive/refs/tags/V-1.tar.gz
+  version: tag V-1, 2026-06-11. HEAD eb138af 2026-07-14
+  version_check: 'GitHub releases API: repos/xeeva/Visio-Cisco/releases/latest'
+  contents: 485 masters, 26 vssx, 485 svg, 491 png, dark variants, metric + US
+  licence_terms: 'Repo licence GPL-3.0 (packaging only). README: "the icon artwork itself remains copyright
+    Cisco Systems, Inc. and is used under Cisco''s published icon terms"'
+  modification_terms: 'README: "do not modify the artwork"'
+  renders: Cisco topology icons in vssx + svg
+  commit_verdict: 'Unclear: GPL covers packaging, artwork stays Cisco with "may not alter"'
+  downloaded_to: cisco/xeeva-V-1/Visio-Cisco-V-1.tar.gz fc636e680e78e9ec
+- publisher: Palo Alto Networks
+  package: Hardware Visio stencils (press kit)
+  format: vssx, vss, pdf-guide
+  url: <https://www.paloaltonetworks.com/content/dam/pan/en_US/assets/pdf/corporate/panw-vssx.vssx> (also
+    panw-vss.vss, panw-visio-index-sheet.pdf)
+  version: no version on page
+  version_check: ETag + Last-Modified on the fixed file URL
+  contents: 1 vssx 25 MB, 1 vss 47 MB, index PDF 17 MB
+  licence_terms: 'no terms found: press kit page and stencil files. Page footer: "Copyright (c) 2026 Palo
+    Alto Networks. All Rights Reserved"'
+  modification_terms: no terms found
+  renders: PAN firewall hardware
+  commit_verdict: 'No: all rights reserved, no grant'
+  downloaded_to: paloalto/press-kit/panw-vssx.vssx b588b914f6c94097, panw-vss.vss 6f66361e839f58f2, panw-visio-index-sheet.pdf
+    7ca3a77d302b9d87
+- publisher: Palo Alto Networks
+  package: Prisma SD-WAN Visio stencils
+  format: vsdx, pdf-guide
+  url: https://www.paloaltonetworks.com/content/dam/pan/en_US/assets/pdf/corporate/prisma-sd-wan-microsoft-visio-stencils.vsdx
+  version: no version on page
+  version_check: ETag + Last-Modified on fixed URL
+  contents: 1 vsdx 0.8 MB + PDF
+  licence_terms: as above
+  modification_terms: as above
+  renders: Prisma SD-WAN ION devices
+  commit_verdict: 'No'
+  downloaded_to: paloalto/press-kit/prisma-sd-wan-microsoft-visio-stencils.vsdx 6137fa1a477bfe4e, .pdf
+    22e4d18abc5c5e0a
+- publisher: Palo Alto Networks
+  package: Brand guidelines v22 (logo usage)
+  format: pdf-guide
+  url: https://www.paloaltonetworks.com/content/dam/pan/en_US/partners/PAN-brand-guidelinesv22-lores.pdf
+  version: v22
+  version_check: 'ETag on fixed URL. A new version likely gets a new filename: scrape press-kit page for
+    PAN-brand-guidelinesv*.pdf'
+  contents: 41 MB PDF, logo, colour, iconography sections
+  licence_terms: not checked in detail
+  modification_terms: not checked
+  renders: logo rules
+  commit_verdict: n/a (guide)
+  downloaded_to: paloalto/press-kit/PAN-brand-guidelinesv22-lores.pdf 59f63b0ca814a28c
+- publisher: Fortinet
+  package: Fortinet Icon Library
+  format: svg
+  url: https://icons.fortinet.com/Fortinet-Icon-Library.zip
+  version: v1.7.6 (icons.fortinet.com page), Last-Modified header on zip
+  version_check: 'ETag/Last-Modified on fixed zip URL, plus "Version: v1.7.6" text on <https://icons.fortinet.com/>.
+    Page says "Monthly updates"'
+  contents: 1578 svg, about 10 families (Secure Networking, SASE, SecOps, Form Factors ...), "Default
+    White" colour option
+  licence_terms: 'no terms found: icons.fortinet.com, icon-library page. The page says "Copyright (c)
+    2026 Fortinet, Inc." "All Rights Reserved"'
+  modification_terms: no terms found
+  renders: Fortinet product + generic security icons, the best security set in this group
+  commit_verdict: 'No: all rights reserved, no grant'
+  downloaded_to: fortinet/icons-v1.7.6/Fortinet-Icon-Library.zip f76cfdabf5a43140
+- publisher: Fortinet
+  package: Fortinet Visio Stencil
+  format: vssx
+  url: https://www.fortinet.com/content/dam/fortinet/assets/downloads/Fortinet%20Visio%20Stencil.zip
+  version: no version
+  version_check: ETag/Last-Modified on fixed URL
+  contents: 30 vssx
+  licence_terms: as above
+  modification_terms: as above
+  renders: Fortinet hardware + icons in Visio
+  commit_verdict: 'No'
+  downloaded_to: fortinet/visio-stencil/Fortinet-Visio-Stencil.zip f4299c057102d75c
+- publisher: Fortinet
+  package: Brand guidelines
+  format: pdf-guide
+  url: https://www.fortinet.com/content/dam/maindam/CORPORATE/01_BRANDING/current/FTNT-Brand-Guidelines.pdf
+  version: '"current" path, no version'
+  version_check: ETag/Last-Modified on fixed URL
+  contents: 23 MB PDF, partner co-branding lockup rules
+  licence_terms: no icon licence clause found by text search
+  modification_terms: not found
+  renders: logo rules
+  commit_verdict: n/a
+  downloaded_to: fortinet/brand/FTNT-Brand-Guidelines.pdf 4741feda39c268c1
+- publisher: Juniper (HPE)
+  package: Product Icons & Visio Stencils, incl General Networking Icons
+  format: vss/vssx in zip
+  url: https://www.juniper.net/us/en/products/icons-and-stencils.html
+  version: unknown
+  version_check: 'manual only: page now 301-redirects to <https://www.hpe.com/us/en/products.html>'
+  contents: per-series zips (ACX, EX, MX, PTX, QFX, SRX, SSR) from search snippets, not verified
+  licence_terms: not found (page gone)
+  modification_terms: not found
+  renders: Juniper hardware + generic network icons
+  commit_verdict: 'Unclear: page retired, no terms'
+  downloaded_to: 'NOT downloaded: source page redirects to HPE product index'
+- publisher: HPE Aruba
+  package: HPE-Aruba-Networking (VisioCafe)
+  format: vssx
+  url: https://www.visiocafe.com/downloads/hp/HPE-Aruba-Networking.zip
+  version: 24-Jul-2026
+  version_check: date on <https://www.visiocafe.com/hpe.htm> + ETag/Last-Modified on fixed zip URL
+  contents: 6 vssx, switches + wireless
+  licence_terms: VisioCafe terms (top), "COLLECTION OWNER - Hewlett Packard Enterprise"
+  modification_terms: VisioCafe terms
+  renders: Aruba switch/AP hardware
+  commit_verdict: 'No: "You may not redistribute"'
+  downloaded_to: hpe-aruba/2026-07-24/HPE-Aruba-Networking.zip 888eb0824ac94d3c
+- publisher: HPE Aruba
+  package: HPE-Aruba-Symbols (VisioCafe)
+  format: vssx
+  url: https://www.visiocafe.com/downloads/hp/HPE-Aruba-Symbols.zip
+  version: 17-Oct-2016
+  version_check: as above
+  contents: 10 vssx, symbolic shapes
+  licence_terms: as above
+  modification_terms: as above
+  renders: Aruba logical symbols
+  commit_verdict: 'No'
+  downloaded_to: hpe-aruba/2016-10-17/HPE-Aruba-Symbols.zip 317f832e856f592c
+- publisher: HPE
+  package: HPE-Networking (VisioCafe)
+  format: vssx
+  url: https://www.visiocafe.com/downloads/hp/HPE-Networking.zip
+  version: 21-Sep-2026
+  version_check: as above
+  contents: 15 vssx, switches, routers, wireless incl NVIDIA
+  licence_terms: as above
+  modification_terms: as above
+  renders: HPE networking hardware
+  commit_verdict: 'No'
+  downloaded_to: hpe-aruba/2026-09-21/HPE-Networking.zip 5aef3b956f846d1d
+- publisher: Extreme Networks
+  package: Per-product Visio stencils
+  format: vss in zip
+  url: <https://www.extremenetworks.com/support/visio-stencils> (66 unique files on extr-p-001.sitecorecontenthub.cloud/api/public/content/<id>)
+  version: per file, `?v=` hash in each URL
+  version_check: '`?v=<hash>` query on each link changes per version: scrape page, diff the link set'
+  contents: 66 zips, 1 vss each, 27 MB total. Switching, routing, wireless, management
+  licence_terms: 'no terms found: stencil page. Footer "(c) 2026 Extreme Networks."'
+  modification_terms: no terms found
+  renders: Extreme hardware front views
+  commit_verdict: 'No: no grant'
+  downloaded_to: extreme/2026-11-17/ (66 zips, sha256 of the sorted per-file sha256 list 4c18e97318ffa766)
+- publisher: Nokia
+  package: none found
+- publisher: Arista
+  package: Product stencils in Software Download
+  format: vss
+  url: https://www.arista.com/en/support/software-download
+  version: unknown
+  version_check: 'manual only: login'
+  contents: unknown
+  licence_terms: needs login
+  renders: Arista hardware
+  commit_verdict: n/a
+  downloaded_to: 'NOT downloaded: needs login (curl gets 406)'
+- publisher: Check Point
+  package: CheckPoint_Stencils_for_Visio.zip
+  format: vss/vssx
+  url: https://support.checkpoint.com/results/download/53183
+  version: published 2025-09-03, 9.9 MB
+  version_check: 'manual only: download id page, JS-driven, no direct URL'
+  contents: appliances, Maestro, chassis, gateways, Smart-1, Spark
+  licence_terms: no terms found (page links "User Agreement")
+  modification_terms: not found
+  renders: Check Point hardware
+  commit_verdict: Unclear
+  downloaded_to: 'NOT downloaded: page is JS "Preparing download", no public file URL, may need login'
+- publisher: F5
+  package: Visio stencils (rSeries/VELOS, iSeries, BIG-IP/VIPRION)
+  format: vssx, vsd
+  url: <https://cdn.studio.f5.com/files/k6fem79d/translations-production/8a40f3dd8430053be9523ae24fa7549de70afb07.vssx>
+    (plus 9d158c97...vsd, 7ec82066...vsd)
+  version: no version or date on page
+  version_check: 'URL is a content hash: scrape <https://www.f5.com/resources/visio-stencils> and diff
+    hrefs'
+  contents: 3 files, 20-25 MB each
+  licence_terms: 'no terms found: stencil page. Footer "(c)2026 F5, Inc. All Rights Reserved."'
+  modification_terms: no terms found
+  renders: F5 hardware
+  commit_verdict: 'No: no grant'
+  downloaded_to: f5/visio-stencils/rseries-velos.vssx 021e7dbf216a4f27, bigip-iseries.vsd ae565356cb760d2b,
+    bigip-viprion.vsd eb6b06c94b9c3915
+- publisher: Zscaler
+  package: none (icons only inside reference-architecture PDFs)
+  format: pdf-guide
+  url: https://www.zscaler.com/resources/reference-architectures/universal-ztna-zpa-private-service-edge.pdf
+  contents: '"Icons Used in This Guide" page per PDF'
+  licence_terms: not checked
+  renders: reference look only
+  commit_verdict: n/a
+  downloaded_to: not downloaded
+- publisher: Cloudflare
+  package: Docs product icons (cloudflare-docs src/icons)
+  format: svg
+  url: https://github.com/cloudflare/cloudflare-docs/tree/d3583a0f86a1fdd340719c4e3f32675bf07e2ccc/src/icons
+  version: commit d3583a0, 2026-11-17
+  version_check: 'GitHub commits API on path: repos/cloudflare/cloudflare-docs/commits?path=src/icons&per_page=1'
+  contents: 130 svg, product icons
+  licence_terms: repo licence CC-BY-4.0 (LICENSE at that commit). Logos remain trademarks
+  modification_terms: CC-BY-4.0 allows adaptation with attribution
+  renders: Cloudflare product icons
+  commit_verdict: Yes, with attribution, CC-BY-4.0. Trademark use still nominative only
+  downloaded_to: cloudflare/docs-icons-d3583a0/ (130 svg + LICENSE)
+- publisher: Cloudflare
+  package: Press kit logos
+  format: png, jpg
+  url: https://cf-assets.www.cloudflare.com/dzlvafdwdttg/2Twekn3xyYyd94qDYAl0ed/9ab649caa40958f195166e0d9f5d9a04/Logos.zip?download=true
+  version: no version
+  version_check: 'content-hash URL: scrape <https://www.cloudflare.com/press-kit/>'
+  contents: 2 png, 2 jpg
+  licence_terms: no terms found on press-kit page
+  modification_terms: none found
+  renders: logo only
+  commit_verdict: 'No'
+  downloaded_to: cloudflare/press-kit/Logos.zip 00420d13d6541742
+- publisher: CrowdStrike
+  package: Logos (SVG) + brand guide
+  format: svg, pdf-guide
+  url: https://www.crowdstrike.com/content/dam/crowdstrike/marketing/en-us/downloads/CS-Logos-SVG.zip
+  version: no version
+  version_check: ETag/Last-Modified on fixed URL
+  contents: 11 svg. Guide on Box (https://crowdstrikeinc.app.box.com/s/qqwicq1hr0i1ukccfsv8uzagpllnuve9)
+  licence_terms: no terms on <https://www.crowdstrike.com/en-us/about-us/brand/>. Contact "creativeservices@crowdstrike.com"
+  modification_terms: none found on page
+  renders: logo only
+  commit_verdict: 'No'
+  downloaded_to: crowdstrike/brand/CS-Logos-SVG.zip ad7cec2f0969ca66. Guide NOT downloaded (Box viewer)
+- publisher: SentinelOne
+  package: Press logos + brand kit
+  format: other
+  url: https://www.sentinelone.com/press/
+  version_check: 'manual only: page returned 429 to fetch'
+  licence_terms: not read (429)
+  renders: logo only
+  commit_verdict: n/a
+  downloaded_to: 'NOT downloaded: HTTP 429'
+- publisher: Splunk
+  package: Splunk Validated Architectures topology icons
+  format: pdf-guide
+  url: https://help.splunk.com/en/splunk-cloud-platform/splunk-validated-architectures/introduction-to-splunk-validated-architectures/topology-components
+  version: page updated 2026-02-12
+  version_check: page header "last updated" timestamp
+  contents: 11 component icons, embedded images with expiring jwt URLs, not a download
+  licence_terms: '"(c)2005-2026 Splunk Inc. All rights reserved."'
+  modification_terms: none found
+  renders: Splunk deployment topology look
+  commit_verdict: 'No'
+  downloaded_to: not downloaded (no package). Old wiki Visio stencil URL 404s
+- publisher: Elastic
+  package: Trademarks page
+  format: other
+  url: https://www.elastic.co/legal/trademarks
+  version: no date
+  version_check: manual only
+  contents: no logo download offered
+  licence_terms: '"is reserved only for authorized resellers, authorized distributors, and licensees"
+    and "must not create a sense of affiliation with or endorsement by Elastic."'
+  modification_terms: none found
+  commit_verdict: 'No'
+  downloaded_to: not downloaded (no package)
+- publisher: Datadog
+  package: Logo assets (press kit)
+  format: svg, eps, ai, png
+  url: https://corp.dd-static.net/zip/Logo_Assets.zip
+  version: no version
+  version_check: ETag/Last-Modified on fixed URL
+  contents: 12 svg, 24 eps, 24 ai, 12 png, vertical + horizontal
+  licence_terms: no licence. "Please don't invert the colors of the logo or modify the logo" (https://www.datadoghq.com/about/resources/)
+  modification_terms: '"Don''t modify color of logo", "Don''t alter the aspect ratio", "Don''t contain
+    logo in a box"'
+  renders: logo only
+  commit_verdict: 'No'
+  downloaded_to: datadog/press/Logo_Assets.zip 1c0e257aec1eb350
+- publisher: VMware (Broadcom)
+  package: none official found
+- publisher: VMware (third-party)
+  package: h0bbel/vmware-stencils (VVD set moved from VMTN)
+  format: vssx, vstm, svg, pptx
+  url: https://github.com/h0bbel/vmware-stencils/archive/0e7922d9f590fefaa5d0236b47bb103b9464d83f.tar.gz
+  version: tag 20.10, HEAD 0e7922d 2020-11-30
+  version_check: 'GitHub commits API: repos/h0bbel/vmware-stencils/commits/HEAD (dormant since 2020)'
+  contents: 111 svg, 2 vssx (icons, colours/boxes), 1 vstm template, 1 pptx
+  licence_terms: no licence file in repo (GitHub licence null)
+  modification_terms: none found
+  renders: vSphere, vSAN, NSX icons + VMware group boxes
+  commit_verdict: 'No: no licence'
+  downloaded_to: vmware/h0bbel-0e7922d/vmware-stencils-0e7922d.tar.gz d62a3af1622c80f0
+- publisher: Nutanix
+  package: NX G10 stencils (VisioCafe)
+  format: vssx
+  url: https://www.visiocafe.com/downloads/nutanix/NTNX-stencil_G10_2026-11-16.zip
+  version: G10, 16-Nov-2026
+  version_check: dated filename on <https://www.visiocafe.com/nutanix.htm>, pattern NTNX-stencil_G<n>_<YYYY-MM-DD>.zip
+  contents: 1 vssx
+  licence_terms: VisioCafe terms, "Collection owner - Nutanix"
+  modification_terms: VisioCafe terms
+  renders: Nutanix NX hardware
+  commit_verdict: 'No'
+  downloaded_to: nutanix/G10-2026-11-16/NTNX-stencil_G10_2026-11-16.zip bd348d516236134c
+- publisher: Nutanix
+  package: nutanix.design illustration library
+  format: svg?
+  url: https://nutanix.design/
+  contents: not checked
+  licence_terms: not checked
+  renders: Nutanix icons
+  commit_verdict: Unclear
+  downloaded_to: not downloaded
+- publisher: Red Hat
+  package: Standard icons (RedHat-UX/red-hat-icons)
+  format: svg
+  url: https://github.com/RedHat-UX/red-hat-icons/archive/refs/tags/v2.3.1.tar.gz
+  version: v2.3.1, release 2026-08-25 (unchanged)
+  version_check: GitHub releases API `repos/RedHat-UX/red-hat-icons/releases/latest`
+  contents: 1229 svg
+  licence_terms: as existing row (CC BY 4.0 icons, MIT code, and the GitHub licence API reports only MIT)
+  modification_terms: as existing row
+  renders: generic tech icons
+  commit_verdict: Yes, attribution, CC-BY-4.0
+  downloaded_to: not downloaded
+- publisher: Red Hat
+  package: Technology icons (OpenShift, Ansible ...)
+  format: svg?
+  url: https://redhat.brand-portal.adobe.com/mediaportal.html/content/dam/mac/redhat/brand/icons/technology-icons
+  version: unknown
+  version_check: 'manual only: Adobe brand portal'
+  contents: product + component icons
+  licence_terms: no licence text on <https://www.redhat.com/en/about/brand/standards/icons/technology-icons>
+  modification_terms: '"Use the icons as provided without modifications." "Do not co-brand a technology
+    icon with a partner or customer logo."'
+  renders: OpenShift, Ansible, RHEL product icons
+  commit_verdict: 'Unclear: no licence stated'
+  downloaded_to: 'NOT downloaded: Adobe brand portal, JS app'
+- publisher: NetApp
+  package: NetApp-Current (VisioCafe)
+  format: vssx, vstx
+  url: https://www.visiocafe.com/downloads/netapp/NetApp-Current_2026-06-30.zip
+  version: 30-Jun-2026
+  version_check: dated filename on <https://www.visiocafe.com/netapp.htm>, pattern NetApp-<set>_<YYYY-MM-DD>.zip
+  contents: 21 vssx + 2 vstx templates
+  licence_terms: VisioCafe terms, "Collection owner - NetApp"
+  modification_terms: VisioCafe terms
+  renders: NetApp storage hardware + templates
+  commit_verdict: 'No'
+  downloaded_to: netapp/2026-06-30/NetApp-Current_2026-06-30.zip 8365b48a94f37997
+- publisher: NetApp
+  package: NetApp-Network (VisioCafe)
+  format: vssx
+  url: https://www.visiocafe.com/downloads/netapp/NetApp-Network_2026-06-30.zip
+  version: 30-Jun-2026
+  version_check: as above
+  contents: 2 vssx
+  licence_terms: as above
+  modification_terms: as above
+  renders: NetApp network shapes
+  commit_verdict: 'No'
+  downloaded_to: netapp/2026-06-30/NetApp-Network_2026-06-30.zip b4200c8a15dcdab0
+- publisher: NetApp
+  package: NetApp-Icons (VisioCafe)
+  format: vssx
+  url: https://www.visiocafe.com/downloads/netapp/NetApp-Icons_2019-02-02.zip
+  version: 02-Feb-2019
+  version_check: as above
+  contents: 1 vssx, presentation icons
+  licence_terms: as above
+  modification_terms: as above
+  renders: NetApp logical icons
+  commit_verdict: 'No'
+  downloaded_to: netapp/2019-02-02/NetApp-Icons_2019-02-02.zip d6c4215b967764db
+- publisher: Dell
+  package: Dell-PowerEdge-RackServers, Dell-Networking, Dell-Storage-PowerScale (VisioCafe, 19 current
+    sets listed)
+  format: vssx
+  url: <https://www.visiocafe.com/downloads/dell/Dell-PowerEdge-RackServers.zip> (+ Dell-Networking.zip,
+    Dell-Storage-PowerScale.zip)
+  version: 07-May-2025, 07-May-2025, 13-Mar-2024
+  version_check: dates on <https://www.visiocafe.com/dell.htm> (filenames undated) + ETag/Last-Modified
+  contents: 2 + 7 + 1 vssx
+  licence_terms: VisioCafe terms, "Collection owner - Dell"
+  modification_terms: VisioCafe terms
+  renders: Dell server/network/storage hardware
+  commit_verdict: 'No'
+  downloaded_to: dell/2025-05-07/Dell-PowerEdge-RackServers.zip d50f13d4da2d2bff, Dell-Networking.zip
+    0f19fb2a4e28ef79, dell/2024-03-13/Dell-Storage-PowerScale.zip 54c544e8b971adad. 16 older Dell sets
+    not downloaded
+- publisher: Pure Storage
+  package: Purestorage (VisioCafe)
+  format: vssx
+  url: https://www.visiocafe.com/downloads/purestorage/Purestorage.zip
+  version: 30-Jul-2025
+  version_check: date on <https://www.visiocafe.com/purestorage.htm> + ETag/Last-Modified
+  contents: 1 vssx, FlashArray/FlashBlade front+rear
+  licence_terms: VisioCafe terms, "COLLECTION OWNER - Pure Storage, Inc."
+  modification_terms: VisioCafe terms
+  renders: Pure arrays
+  commit_verdict: 'No'
+  downloaded_to: purestorage/2025-07-30/Purestorage.zip cf61c81d36aab7fd
+- publisher: Apache Kafka (ASF)
+  package: Kafka logo
+  format: pdf, png
+  url: https://apache.org/logos/res/kafka/kafka.pdf
+  version: no version, Last-Modified 2023-08-02
+  version_check: Last-Modified header
+  contents: 1 pdf, 2 png
+  licence_terms: '"our graphic logos are licensed to the public under the Apache License." (https://www.apache.org/foundation/marks/)'
+  modification_terms: '"That license permits you to create derivative works of those logos, as with any
+    other ASF copyrighted work." Not a "confusingly similar" derivative'
+  renders: Kafka node
+  commit_verdict: 'Yes (Apache-2.0 artwork). trademark: yes'
+  downloaded_to: not downloaded
+- publisher: Confluent
+  package: none found (no brand page reached)
+- publisher: Redpanda
+  package: Media kit
+  format: svg, png
+  url: https://go.redpanda.com/hubfs/Redpanda-Media-Kit.zip
+  version: no version
+  version_check: ETag/Last-Modified on fixed URL
+  contents: 10 svg, 10 png
+  licence_terms: no terms found on <https://www.redpanda.com/press>
+  modification_terms: none found
+  renders: logo only
+  commit_verdict: 'No'
+  downloaded_to: redpanda/press/Redpanda-Media-Kit.zip dbb3a4c41007caa7
+- publisher: ClickHouse
+  package: Logo SVGs (full logo, logomark, badge, black/white)
+  format: svg
+  url: <https://clickhouse.design/images/brand/logos/full-logo-black.svg> (+5)
+  version: no version
+  version_check: ETag/Last-Modified per file
+  contents: 6 svg, light/dark
+  licence_terms: '"You may use the ClickHouse marks to truthfully describe the products" and attribution
+    "ClickHouse, the ClickHouse logo, and related marks are trademarks or registered trademarks of ClickHouse,
+    Inc." (https://clickhouse.design/brand/logo-usage)'
+  modification_terms: '"Do not modify the ClickHouse marks (changing colors, proportions, or adding effects)"'
+  renders: ClickHouse node icon
+  commit_verdict: 'No: no copyright grant, fetch at build'
+  downloaded_to: clickhouse/brand/ full-logo-black.svg 58a7f59f28a8ffe4 (+5 svg)
+- publisher: Apache Flink (ASF)
+  package: Flink logos
+  format: pdf, png
+  url: https://apache.org/logos/res/flink/flink-1.pdf
+  version: no version, Last-Modified 2023-08-02
+  version_check: Last-Modified header
+  contents: 2 pdf, 2 png
+  licence_terms: as Kafka
+  modification_terms: as Kafka
+  renders: Flink node
+  commit_verdict: 'Yes. trademark: yes'
+  downloaded_to: not downloaded
+- publisher: PostgreSQL
+  package: Slonik logo (wiki)
+  format: svg, ai
+  url: <https://wiki.postgresql.org/images/4/42/PostgreSQL_logo.3colors.ai.zip> (+ 3colors.svg, 1color_blue.svg)
+  version: no version
+  version_check: MediaWiki API file info (timestamp) on File:PostgreSQL_logo.3colors.svg
+  contents: 2 svg + ai zip
+  licence_terms: '"Wherever possible, include the line: Postgres, PostgreSQL and the Slonik Logo are trademarks
+    or registered trademarks of the PostgreSQL Community Association of Canada, and used with their permission."
+    (https://www.postgresql.org/about/policies/trademarks/)'
+  modification_terms: '"The marks should not be modified in any way without prior approval. They should
+    not be presented with other trademarks or logos."'
+  renders: Postgres node icon
+  commit_verdict: Unclear, since "should not be presented with other trademarks or logos" conflicts with
+    any diagram mixing publishers. Legal call
+  downloaded_to: postgresql/wiki/PostgreSQL_logo.3colors.svg 51f93e19516081fc, 1color_blue.svg, ai.zip
+- publisher: Redis
+  package: Trademark policy (no logo download)
+  format: other
+  url: https://redis.io/legal/trademark-policy/
+  version: '"Last Updated: September 15, 2026"'
+  version_check: '"Last Updated" text on page'
+  licence_terms: '"You may use the Trademarks to identify Redis or its unmodified products and services
+    as long as you are truthful, fair" and "You should include this attribution statement on each page
+    where the Trademark appears: "Redis is a registered trademark of Redis Ltd. Any rights therein are
+    reserved to Redis Ltd.""'
+  modification_terms: '"Don''t imitate our visual identity"'
+  commit_verdict: No logo package
+  downloaded_to: not downloaded (no package found)
+- publisher: Grafana Labs
+  package: Trademark policy (no brand kit)
+  format: other
+  url: https://grafana.com/trademark-policy/
+  version: no date
+  version_check: manual only
+  licence_terms: '"Any other use of the Grafana Labs Marks requires a separate trademark license agreement
+    with Grafana Labs."'
+  modification_terms: '"Do not alter the Grafana Labs Marks, including modifying any logo or design" "You
+    may, however, scale the size of a Grafana Labs Logo, if necessary"'
+  commit_verdict: 'No'
+  downloaded_to: not downloaded
+- publisher: Prometheus (CNCF)
+  package: cncf/artwork prometheus logos
+  format: svg, png
+  url: https://raw.githubusercontent.com/cncf/artwork/d26cd4f9de255a4ec017ce617c7fc8c5600407f1/projects/prometheus/icon/color/prometheus-icon-color.svg
+  version: commit d26cd4f, 2026-11-16
+  version_check: 'GitHub commits API on path: repos/cncf/artwork/commits?path=projects/prometheus&per_page=1'
+  contents: horizontal/stacked/icon x colour/black/white, svg+png. Downloaded 3 colour svg
+  licence_terms: '"All artwork in this repo is made available under the Linux Foundation trademark usage
+    guidelines." (LICENSE.md at d26cd4f)'
+  modification_terms: '"The use of the mark cannot imply that The Linux Foundation or its projects are
+    sponsoring or endorsing the product."'
+  renders: Prometheus node icon (same repo covers all CNCF projects)
+  commit_verdict: 'Unclear: trademark guidelines, no copyright licence stated'
+  downloaded_to: prometheus/cncf-artwork-d26cd4f/ prometheus-icon-color.svg a96d48cc7f1c91de (+2 svg,
+    LICENSE.md). Whole repo not taken (GitHub size 608 MB)
+- publisher: Panduit
+  package: Stand-alone shape catalog
+  format: vss
+  url: https://www.panduit.com/content/dam/panduit/en/website/support/tools1/visio/documents/visio-stand-alone-shape-catalog.zip
+  version: Last-Modified 17 Jun 2025 (header)
+  version_check: Last-Modified/ETag on fixed URL
+  contents: 143 vss + Thumbs.db, 170 MB
+  licence_terms: 'no terms found: <https://www.panduit.com/en/support/tools/visio.html>'
+  modification_terms: none found
+  renders: racks, cabinets, cable management, patching
+  commit_verdict: 'No: no grant'
+  downloaded_to: panduit/2026-11-17/visio-stand-alone-shape-catalog.zip 977011d302457013. MSI add-ons
+    NOT downloaded (installers)
+- publisher: APC (Schneider)
+  package: Visio stencils (CAD, Drawings & Curves)
+  format: vss
+  url: https://www.se.com/us/en/download/doc-group-type/120245927022-CAD,+Drawings,+&+Curves/
+  version: FAQ FA158609 modified 2026-04-22
+  version_check: 'manual only: JS document library'
+  contents: racks, PDUs. "Visio files are not available for Smart-UPS or Back-UPS"
+  licence_terms: '"All Visio stencils are released to the public for free." (https://www.se.com/ca/en/faqs/FA158609/)'
+  modification_terms: none found
+  renders: APC racks/PDUs
+  commit_verdict: Unclear, since "free" has no redistribution clause
+  downloaded_to: 'NOT downloaded: JS library, no direct file URL'
+- publisher: Vertiv
+  package: none official current. Legacy Avocent/Cyclades kits on vertiv.com (2005). Free Liebert sets
+    on ShapeSource (third-party)
+  format: vss
+  url: https://www.shapesource.com/vertiv-liebert-ita2
+  version: about 2019
+  version_check: manual only
+  contents: ITA2, GXT5, VR racks (36 shapes)
+  licence_terms: 'ShapeSource Conditions of Use page is a placeholder: "Put your conditions of use information
+    here."'
+  modification_terms: none
+  renders: UPS, racks
+  commit_verdict: Unclear
+  downloaded_to: not downloaded
+- publisher: Siemon
+  package: Free Siemon stencils via NetZoom
+  format: vss
+  url: https://visiostencils.com/mcs/SICO.html
+  version: Visio 2000-2013 era
+  version_check: manual only
+  contents: cabling, racks, patch panels
+  licence_terms: '"complimentary Siemon stencils for Visio" (https://www.siemon.com/en/support/visio/)'
+  modification_terms: none found
+  renders: structured cabling
+  commit_verdict: Unclear
+  downloaded_to: 'NOT downloaded: NetZoom page, form gate not checked'
+- publisher: Datwyler
+  package: Visio stencils by product group
+  format: vss, vssx
+  url: https://datwyler-itinfra.com/en/downloads/
+  version: unknown
+  version_check: manual only
+  contents: patch panels, keystone modules, FO front plates
+  licence_terms: stencils offered "free of charge" (https://datwyler-itinfra.com/en_us/all-services/visio-stencils-for-your-it-infrastructure-planning/)
+  modification_terms: none found
+  renders: cabling
+  commit_verdict: Unclear
+  downloaded_to: 'NOT downloaded: no direct zip URL on page, old cabling.datwyler.com fails TLS handshake'
+- publisher: Black Box
+  package: Visio stencils package
+  format: vss
+  url: https://www.black-box.de/de-de/page/20730/Information/Technische-Ressourcen/Visio-Schablonen
+  version: unknown
+  version_check: 'manual only: emailed link'
+  contents: '"most popular products"'
+  licence_terms: 'form-gated: "fill out this short form to receive an email with the download link"'
+  renders: networking/infrastructure products
+  commit_verdict: n/a
+  downloaded_to: 'NOT downloaded: form-gated, form not filled'
+- publisher: ShapeSource (Visimation, third-party)
+  package: Free Cisco, Juniper, Alcatel-Lucent, Panduit, Vertiv sets
+  format: vss
+  url: https://www.shapesource.com/
+  version: various, 2015-2019
+  version_check: manual only
+  contents: Cisco page links back to Cisco's own listing, no own file
+  licence_terms: Conditions of Use is a placeholder (above)
+  modification_terms: none
+  renders: as publisher
+  commit_verdict: 'No: no terms'
+  downloaded_to: not downloaded
+Platforms, notations and generic icon sets:
+- publisher: Kubernetes
+  package: kubernetes/community `icons/`
+  format: svg (+png, vssx)
+  url: https://codeload.github.com/kubernetes/community/tar.gz/d0476ffb364c
+  version: commit d0476ffb364c, 2026-11-17 (no releases)
+  version_check: GitHub API `repos/kubernetes/community/commits?path=icons&per_page=1` sha changes
+  contents: 72 SVGs in icons/svg (labeled + unlabeled resource icons, control plane, infra)
+  licence_terms: '"The Kubernetes Icons Set is licensed under a choice of either Apache-2.0 or CC-BY-4.0
+    ... The Kubernetes logo is a registered trademark of The Linux Foundation" (icons/README.md)'
+  modification_terms: Apache-2.0 / CC-BY-4.0 permit modification. Logo use per <https://www.linuxfoundation.org/trademark-usage/>
+  renders: K8s resource icons
+  commit_verdict: Yes (Apache-2.0, attribution)
+  downloaded_to: kubernetes/d0476ffb364c/community.tar.gz 5531672182e34b123a9fb510e7ed61257cb15d493487a9b30db05c01dbe733fa
+- publisher: CNCF
+  package: cncf/artwork
+  format: svg, png
+  url: <https://github.com/cncf/artwork> (repo 608 MB, not fetched)
+  version: commit d26cd4f9de25, 2026-11-16 (no releases)
+  version_check: GitHub API `repos/cncf/artwork/commits?path=projects/<name>&per_page=1`
+  contents: 'Every CNCF project: horizontal/stacked/icon layouts x color/black/white, PNG+SVG ("at least
+    18 versions of most logos")'
+  licence_terms: '"All artwork in this repo is made available under the Linux Foundation trademark usage
+    guidelines" (LICENSE.md)'
+  modification_terms: '"the use of these marks must avoid confusion regarding The Linux Foundation''s
+    association with the product" (LICENSE.md)'
+  renders: CNCF project logos (Helm, Istio, Envoy, OTel, Prometheus...)
+  commit_verdict: 'Unclear: trademark terms only, no copyright licence. Legal call'
+  downloaded_to: 'not downloaded: 608 MB repo. Fetch per-project dirs via GitHub contents API when needed'
+- publisher: OpenTelemetry
+  package: logo in cncf/artwork `projects/opentelemetry`
+  format: svg, png
+  url: https://github.com/cncf/artwork/tree/main/projects/opentelemetry
+  version: as cncf/artwork
+  version_check: as cncf/artwork, path=projects/opentelemetry
+  contents: logo variants as CNCF row
+  licence_terms: '"Use project collateral such as logo and name in line with the Linux Foundation''s branding
+    and trademark usage guidelines" (https://opentelemetry.io/community/marketing-guidelines/)'
+  modification_terms: as CNCF
+  renders: OTel logo
+  commit_verdict: Unclear (as CNCF)
+  downloaded_to: not downloaded (see CNCF)
+- publisher: HashiCorp
+  package: '@hashicorp/flight-icons (Helios design system)'
+  format: svg (16/24 px sets, sprite)
+  url: https://registry.npmjs.org/@hashicorp/flight-icons/-/flight-icons-5.3.0.tgz
+  version: 5.3.0, 2026-10-07 (unchanged)
+  version_check: npm `dist-tags.latest`. Repo hashicorp/design-system pushed 2026-11-17
+  contents: 1352 assets incl. product logos
+  licence_terms: npm license "MPL-2.0", GitHub licence API MPL-2.0
+  modification_terms: 'MPL-2.0: modified files stay MPL-2.0'
+  renders: HashiCorp product icons + UI glyphs
+  commit_verdict: 'Yes (MPL-2.0, keep LICENSE). trademark: yes for product logos'
+  downloaded_to: not downloaded (confirm only)
+- publisher: HashiCorp
+  package: brand page logo kit
+  format: other
+  url: https://www.hashicorp.com/en/brand
+  version: 'not read: HTTP 429 to curl'
+  version_check: manual only (page blocks scripted fetch)
+  contents: unknown
+  licence_terms: not read (429)
+  modification_terms: not read
+  renders: product logos
+  commit_verdict: Unclear
+  downloaded_to: not downloaded (429)
+- publisher: Docker
+  package: Docker logo kit
+  format: zip (svg/png)
+  url: https://www.docker.com/static/Docker-Logos-1.zip
+  version: Last-Modified 2026-02-27, ETag "69a208c2-92cd2"
+  version_check: HEAD the stable URL, compare ETag / Last-Modified
+  contents: 46 files (primary logo, symbol, colour variants)
+  licence_terms: '"Our Marks consist of ... Docker "Moby Dock" whale logo ... Any permitted use must not
+    falsely imply or suggest a sponsorship or endorsement" (https://www.docker.com/legal/trademark-guidelines/)'
+  modification_terms: no modification grant found. Brand Guidelines page gives logo + colours (https://www.docker.com/company/newsroom/media-resources/)
+  renders: Docker logo
+  commit_verdict: 'No: trademark-only, no redistribution licence'
+  downloaded_to: docker/2026-02-27/Docker-Logos-1.zip 590790ecdaaa577e55ce3dcad3a6c67a04ca7f8cc53a4a2fa21ac69d6767d476
+- publisher: Linux Foundation
+  package: LF trademark usage guidelines
+  format: pdf-guide (web)
+  url: https://www.linuxfoundation.org/trademark-usage/
+  version: page, not versioned
+  version_check: manual only (HTML page, no feed)
+  contents: terms only. LF project logos live in cncf/artwork and per-foundation artwork repos
+  licence_terms: '"Certain marks of The Linux Foundation have been created to enable you to communicate
+    compatibility or interoperability" (quoted in cncf/artwork LICENSE.md)'
+  modification_terms: '"must avoid confusion regarding The Linux Foundation''s association"'
+  renders: terms for CNCF/OTel/K8s logos
+  commit_verdict: n/a (terms)
+  downloaded_to: not downloaded
+- publisher: Mermaid
+  package: mermaid (renderer, not a source)
+  format: other
+  url: https://registry.npmjs.org/mermaid/-/mermaid-12.3.0.tgz
+  version: 12.3.0, npm time.modified 2026-11-11
+  version_check: npm registry `<https://registry.npmjs.org/mermaid/latest>` .version, or GitHub releases
+    tag `mermaid@*`
+  contents: renderer
+  licence_terms: MIT (repos/mermaid-js/mermaid)
+  modification_terms: MIT
+  renders: all diagram types below
+  commit_verdict: n/a (dependency)
+  downloaded_to: not downloaded
+- publisher: publisher
+  package: package
+  format: format
+  url: URL (download, bare)
+  version: version, release date
+  version_check: how a new version is detected
+  contents: count / contents
+  licence_terms: licence and redistribution terms (QUOTE)
+  modification_terms: modification terms (QUOTE)
+  renders: renders
+  commit_verdict: commit-the-pack verdict
+  downloaded_to: downloaded to
+- publisher: C4 model
+  package: c4model.com notation guidance
+  format: pdf-guide (web)
+  url: https://c4model.com/diagrams/notation
+  version: page, not versioned
+  version_check: manual only (HTML, no feed)
+  contents: 'rules: title per diagram, "Every diagram should have a key/legend explaining the notation
+    being used", element type explicit, relationship tech labelled. Colours are left open: "this isn''t
+    something that is dictated by the C4 model"'
+  licence_terms: no terms read on page
+  modification_terms: n/a
+  renders: 'C4 rules for lint. Mermaid native: `C4Context`/`C4Container`/`C4Component`/`C4Dynamic`/`C4Deployment`
+    (docs/syntax/c4.md: "compatible with plantUML", custom tags/stereotypes unchecked on its todo list)'
+  commit_verdict: n/a (guide)
+  downloaded_to: not downloaded
+- publisher: C4 model
+  package: C4-PlantUML
+  format: other (.puml)
+  url: https://codeload.github.com/plantuml-stdlib/C4-PlantUML/tar.gz/v2.14.0
+  version: v2.14.0, release 2026-08-26 (unchanged), repo pushed 2026-10-13
+  version_check: GitHub releases API
+  contents: C4 styles
+  licence_terms: MIT (GitHub licence API)
+  modification_terms: MIT
+  renders: C4 palette
+  commit_verdict: Yes (MIT)
+  downloaded_to: not downloaded
+- publisher: C4 model
+  package: Structurizr (structurizr/structurizr)
+  format: other
+  url: https://github.com/structurizr/structurizr
+  version: v2026.10.26, release 2026-10-26
+  version_check: GitHub releases API `repos/structurizr/structurizr/releases/latest`
+  contents: DSL + default C4 styles
+  licence_terms: Apache-2.0 (GitHub licence API)
+  modification_terms: Apache-2.0
+  renders: C4 reference styling
+  commit_verdict: 'Yes (Apache-2.0). REPLACES the structurizr/java row: that repo is ARCHIVED (GitHub
+    `archived: true`), as are structurizr/cli, lite, ui'
+  downloaded_to: not downloaded
+- publisher: OMG
+  package: BPMN 2.0.2 spec
+  format: pdf-guide
+  url: https://www.omg.org/spec/BPMN/2.0.2/PDF
+  version: 2.0.2 (formal)
+  version_check: 'manual only: watch <https://www.omg.org/spec/BPMN/> for a version newer than 2.0.2 (spec
+    list, HTML)'
+  contents: full shape catalogue (events, activities, gateways, pools/lanes, markers)
+  licence_terms: '"license to copy and distribute this document and to modify this document and distribute
+    copies of the modified version" (PDF LICENSES section)'
+  modification_terms: same grant
+  renders: 'BPMN shape rules. Mermaid: NO native BPMN type (docs/syntax list has flowchart, swimlanes
+    only)'
+  commit_verdict: No for the PDF (reference only). Shapes must be drawn by merrow
+  downloaded_to: omg/bpmn-2.0.2/BPMN-2.0.2.pdf d3d9258a70bf808c11ac52becea4ce645540a8b881117535f60a56fbf13e22f2
+- publisher: bpmn.io
+  package: bpmn-font
+  format: font + svg
+  url: https://registry.npmjs.org/bpmn-font/-/bpmn-font-0.13.0.tgz
+  version: 0.13.0, 2026-07-28
+  version_check: npm `dist-tags.latest`
+  contents: BPMN glyphs
+  licence_terms: OFL-1.1 (GitHub licence API). npm field says "SIL"
+  modification_terms: OFL-1.1
+  renders: BPMN glyphs
+  commit_verdict: Yes (OFL-1.1)
+  downloaded_to: not downloaded
+- publisher: bpmn.io
+  package: bpmn-js
+  format: other (JS renderer)
+  url: https://github.com/bpmn-io/bpmn-js
+  version: v18.33.0, 2026-11-16
+  version_check: GitHub API `repos/bpmn-io/bpmn-js/releases/latest`
+  contents: renderer, not a source
+  licence_terms: 'MIT plus: "the watermark must stay fully visible and not visually overlapped by other
+    elements" (LICENSE)'
+  modification_terms: as MIT plus watermark clause
+  renders: n/a
+  commit_verdict: No (renderer, watermark clause)
+  downloaded_to: not downloaded
+- publisher: OMG
+  package: UML 2.5.1 spec
+  format: pdf-guide
+  url: https://www.omg.org/spec/UML/2.5.1/PDF
+  version: 2.5.1 (formal)
+  version_check: 'manual only: watch <https://www.omg.org/spec/UML/>'
+  contents: Annex B diagram notation for all UML diagrams
+  licence_terms: OMG LICENSES section as BPMN
+  modification_terms: same
+  renders: 'UML rules. Mermaid native: classDiagram, sequenceDiagram, stateDiagram-v2, usecase. No component/deployment/activity
+    type'
+  commit_verdict: No (reference only)
+  downloaded_to: omg/uml-2.5.1/UML-2.5.1.pdf 416b57e1933780eb48bd60fe513e031da220c28a521bdd334a366bebc78a463e
+- publisher: OMG
+  package: SysML 1.7 Beta1 spec
+  format: pdf-guide
+  url: https://www.omg.org/spec/SysML/1.7/Beta1/PDF
+  version: 1.7 Beta1. SysML v2.0 page live at <https://www.omg.org/spec/SysML/2.0/>
+  version_check: 'manual only: watch <https://www.omg.org/spec/SysML/>'
+  contents: block, requirement, parametric diagram notation
+  licence_terms: OMG LICENSES section (not re-read in this PDF)
+  modification_terms: as BPMN
+  renders: 'SysML rules. Mermaid native: requirementDiagram only'
+  commit_verdict: No (reference only)
+  downloaded_to: omg/sysml-1.7-beta1/SysML-1.7-Beta1.pdf 213dfdaff1002cba1dcb9592bb17fe40a0fdddfa7fe90b4fb0c07d568f6498fa
+- publisher: The Open Group
+  package: ArchiMate 3.2 spec + notation
+  format: pdf-guide
+  url: https://pubs.opengroup.org/architecture/archimate32-doc/
+  version: '3.2'
+  version_check: manual only (behind login)
+  contents: spec and any stencil kit
+  licence_terms: 'needs login: redirects to identity.opengroup.org'
+  modification_terms: needs login
+  renders: 'ArchiMate shapes. Mermaid: no native type'
+  commit_verdict: needs login / click-through
+  downloaded_to: not downloaded
+- publisher: ER notation
+  package: no standards body
+  format: n/a
+  url: https://mermaid.js.org/syntax/entityRelationshipDiagram.html
+  version: Mermaid 12.3.0 docs
+  version_check: via mermaid npm version
+  contents: Mermaid "uses the most popular crow's foot notation" (docs/syntax/entityRelationshipDiagram.md)
+  licence_terms: MIT (Mermaid)
+  modification_terms: MIT
+  renders: ER diagrams natively (erDiagram)
+  commit_verdict: n/a
+  downloaded_to: not downloaded
+- publisher: Mermaid
+  package: architecture-beta
+  format: n/a
+  url: https://mermaid.js.org/syntax/architecture.html
+  version: v11.1.0+
+  version_check: via mermaid npm version
+  contents: groups, services, junctions, Iconify icons
+  licence_terms: MIT
+  modification_terms: MIT
+  renders: cloud/platform diagrams with icon packs. "Architecture diagrams are in beta ... the syntax
+    may still change in a backwards-incompatible way"
+  commit_verdict: n/a
+  downloaded_to: not downloaded
+- publisher: publisher
+  package: package
+  format: format
+  url: URL (download, bare)
+  version: version, release date
+  version_check: how a new version is detected
+  contents: count / contents
+  licence_terms: licence and redistribution terms (QUOTE)
+  modification_terms: modification terms (QUOTE)
+  renders: renders
+  commit_verdict: commit-the-pack verdict
+  downloaded_to: downloaded to
+- publisher: Iconify
+  package: '@iconify-json/logos'
+  format: other (Iconify JSON)
+  url: https://registry.npmjs.org/@iconify-json/logos/-/logos-1.2.20.tgz
+  version: 1.2.20
+  version_check: npm `<https://registry.npmjs.org/@iconify-json/logos/latest>`
+  contents: 2066 brand logos (incl. AWS/Azure/GCP/K8s product marks)
+  licence_terms: collection licence CC0-1.0 (iconify/icon-sets collections.json). Brands stay trademarks
+  modification_terms: CC0
+  renders: brand logos, drop-in for registerIconPacks
+  commit_verdict: 'Unclear: CC0 on the drawing, trademarks of each brand untouched'
+  downloaded_to: iconify-json/2026-11-17/logos-1.2.20.tgz 4929bfb7b18333a13c64319b6a388cd998ff86a4c4d8c79f4ed470662bcc0dec
+- publisher: Iconify
+  package: '@iconify-json/simple-icons'
+  format: other
+  url: https://registry.npmjs.org/@iconify-json/simple-icons/-/simple-icons-1.2.102.tgz
+  version: 1.2.102 (repacks simple-icons 16.37.0)
+  version_check: npm `.../@iconify-json/simple-icons/latest`
+  contents: 3470 mono brand icons
+  licence_terms: CC0-1.0 (collections.json) + Simple Icons disclaimer below
+  modification_terms: CC0
+  renders: mono brand icons
+  commit_verdict: Unclear (see Simple Icons row)
+  downloaded_to: iconify-json/2026-11-17/simple-icons-1.2.102.tgz b3e23d3c623db2383b57cbed3d18b8e7e23f2ebc0bfc41ab054b82aba90f4c78
+- publisher: Iconify (IBM upstream)
+  package: '@iconify-json/carbon'
+  format: iconify json
+  url: https://registry.npmjs.org/@iconify-json/carbon/-/carbon-1.2.30.tgz
+  version: 1.2.30, 2026-11-07 (Carbon 11.92.0)
+  version_check: npm `dist-tags.latest`
+  contents: 2789 icons in icons.json (info.json total 2644 + aliases)
+  licence_terms: Apache-2.0 (info.json `license.spdx`), upstream @carbon/icons LICENSE = "Apache License
+    Version 2.0, January 2004"
+  modification_terms: Apache-2.0
+  renders: generic infra glyphs
+  commit_verdict: Yes (Apache-2.0)
+  downloaded_to: not kept
+- publisher: Iconify (Google upstream)
+  package: '@iconify-json/material-symbols'
+  format: iconify json
+  url: https://registry.npmjs.org/@iconify-json/material-symbols/-/material-symbols-1.2.101.tgz
+  version: 1.2.101, 2026-11-17 (was 1.2.100)
+  version_check: npm `dist-tags.latest`
+  contents: 16520 icons
+  licence_terms: Apache-2.0 (npm, upstream google/material-design-icons GitHub licence API Apache-2.0)
+  modification_terms: Apache-2.0
+  renders: generic glyphs
+  commit_verdict: Yes (Apache-2.0)
+  downloaded_to: dl (deleted)
+- publisher: Iconify
+  package: '@iconify-json/mdi'
+  format: iconify json
+  url: https://registry.npmjs.org/@iconify-json/mdi/-/mdi-1.2.3.tgz
+  version: 1.2.3, 2025-01-20
+  version_check: 'npm `dist-tags.latest`. Upstream Templarian/MaterialDesign last push 2025-01-20: UNMAINTAINED
+    (no change in 22 months)'
+  contents: 7638 icons
+  licence_terms: 'upstream LICENSE "Pictogrammers Free License": "Some of the icons are redistributed
+    under the Apache 2.0 license. All other icons are either redistributed under their respective licenses
+    or are distributed under the Apache 2.0 license." (https://raw.githubusercontent.com/Templarian/MaterialDesign/master/LICENSE)'
+  modification_terms: per the above
+  renders: generic glyphs
+  commit_verdict: 'DOWNGRADE to Unclear: per-icon "respective licenses" is not one licence, and the set
+    is stale'
+  downloaded_to: dl (deleted)
+- publisher: Iconify (Tabler upstream)
+  package: '@iconify-json/tabler'
+  format: iconify json
+  url: https://registry.npmjs.org/@iconify-json/tabler/-/tabler-1.2.46.tgz
+  version: 1.2.46, 2026-11-14 (Tabler v3.52.0, release 2026-11-14)
+  version_check: npm `dist-tags.latest`
+  contents: 6594 icons
+  licence_terms: upstream LICENSE "MIT License Copyright (c) 2020-2026 Pawel Kuna" (https://github.com/tabler/tabler-icons)
+  modification_terms: MIT
+  renders: generic glyphs
+  commit_verdict: Yes (MIT)
+  downloaded_to: dl (deleted)
+- publisher: Iconify (devicon upstream)
+  package: '@iconify-json/devicon'
+  format: other
+  url: https://registry.npmjs.org/@iconify-json/devicon/-/devicon-1.2.81.tgz
+  version: 1.2.81
+  version_check: npm `.../@iconify-json/devicon/latest`
+  contents: 1154 colour tech logos (+831 in devicon-plain)
+  licence_terms: MIT (collections.json)
+  modification_terms: MIT
+  renders: language/tool logos
+  commit_verdict: 'Unclear: MIT on drawings, logos are trademarks'
+  downloaded_to: iconify-json/2026-11-17/devicon-1.2.81.tgz f2563e438ea35ea0c0f8cf05d4d9117f585e775da230406eda618bd05002f911
+- publisher: devicon
+  package: devicon (upstream)
+  format: svg
+  url: https://registry.npmjs.org/devicon/-/devicon-2.18.0.tgz
+  version: v2.18.0, 2026-10-25
+  version_check: GitHub API `repos/devicons/devicon/releases/latest`
+  contents: per-logo original/plain/line/wordmark SVG
+  licence_terms: MIT (GitHub licence API)
+  modification_terms: MIT
+  renders: tech logos
+  commit_verdict: Unclear (as above)
+  downloaded_to: devicon/2.18.0/devicon-2.18.0.tgz 23b5d0751ccb12bb25ee94911f36c4c8d876f3096b47487a153c5628d49db534
+- publisher: Iconify
+  package: '@iconify-json/k8s'
+  format: other
+  url: https://registry.npmjs.org/@iconify-json/k8s/-/k8s-1.2.2.tgz
+  version: 1.2.2
+  version_check: npm `.../@iconify-json/k8s/latest`
+  contents: 38 Kubernetes icons (vs 72 upstream)
+  licence_terms: Apache-2.0 (collections.json)
+  modification_terms: Apache-2.0
+  renders: K8s icons, partial
+  commit_verdict: Yes, but prefer upstream kubernetes/community
+  downloaded_to: iconify-json/2026-11-17/k8s-1.2.2.tgz f4c5c01b508a5c88c83d9fec6e35d0dec056d15ef1b5fc9d4ba25209f96fbb5c
+- publisher: Iconify
+  package: '@iconify-json/gcp'
+  format: other
+  url: https://registry.npmjs.org/@iconify-json/gcp/-/gcp-1.2.3.tgz
+  version: 1.2.3
+  version_check: npm `.../@iconify-json/gcp/latest`
+  contents: 214 Google Cloud icons (vs 261 upstream)
+  licence_terms: collection licence Apache-2.0 (collections.json)
+  modification_terms: Apache-2.0 per Iconify
+  renders: GCP icons (cloud group overlap)
+  commit_verdict: 'Unclear: Iconify says Apache-2.0, merrow decision says GCP packs never committed. Legal
+    call'
+  downloaded_to: iconify-json/2026-11-17/gcp-1.2.3.tgz 9f47d7556ec5e86e2224e11ada8c9cf5fd0f91c266bb63c47f8e708da27a5912
+- publisher: Iconify
+  package: aws / azure collections
+  format: n/a
+  url: none
+  version: n/a
+  version_check: n/a
+  contents: no `aws` or `azure` collection in iconify/icon-sets collections.json (55ed57741874, 2026-11-14)
+  licence_terms: n/a
+  modification_terms: n/a
+  renders: n/a
+  commit_verdict: n/a
+  downloaded_to: n/a
+- publisher: Iconify
+  package: '@iconify-json/fa7-brands'
+  format: iconify json
+  url: https://registry.npmjs.org/@iconify-json/fa7-brands/-/fa7-brands-1.2.4.tgz
+  version: 1.2.4, 2026-07-18
+  version_check: npm `dist-tags.latest`
+  contents: 608 brand icons
+  licence_terms: CC-BY-4.0 (npm)
+  modification_terms: CC-BY-4.0
+  renders: mono brand icons
+  commit_verdict: 'Yes with attribution. trademark: yes'
+  downloaded_to: not downloaded
+- publisher: Fonticons
+  package: Font Awesome Free
+  format: svg + fonts
+  url: https://registry.npmjs.org/@fortawesome/fontawesome-free/-/fontawesome-free-7.3.1.tgz
+  version: 7.3.1, release 2026-07-15 (unchanged)
+  version_check: GitHub releases API or npm latest
+  contents: SVG brands/solid/regular
+  licence_terms: npm license "(CC-BY-4.0 AND OFL-1.1 AND MIT)". Icon quote as existing row
+  modification_terms: CC BY 4.0
+  renders: brand + UI glyphs
+  commit_verdict: 'Yes (CC-BY-4.0). trademark: yes for brands'
+  downloaded_to: not downloaded
+- publisher: Simple Icons
+  package: simple-icons
+  format: svg + JSON
+  url: https://registry.npmjs.org/simple-icons/-/simple-icons-16.38.0.tgz
+  version: 16.38.0, 2026-11-15
+  version_check: GitHub API `repos/simple-icons/simple-icons/releases/latest` (weekly)
+  contents: 3470+ mono brand SVGs, per-icon hex colour, source, licence, guidelines URL
+  licence_terms: '"Simple Icons is released under CC0 - though that doesn''t mean to imply that all icons
+    within the project are also CC0. Please see individual licenses where available." "We ask that our
+    users seek the correct permissions to use the icons relevant to their project." (DISCLAIMER.md)'
+  modification_terms: per-icon
+  renders: brand icons with official colour
+  commit_verdict: 'Unclear: per-icon licence, check each icon''s `license` field'
+  downloaded_to: simple-icons/16.38.0/simple-icons-16.38.0.tgz 40f6282307c399d6feb87678e92ad4cbe469585539eb13d4bab6a430aabc01f4
+- publisher: JGraph
+  package: draw.io built-in libraries (jgraph/drawio)
+  format: drawio (Sidebar-*.js + stencil XML)
+  url: https://codeload.github.com/jgraph/drawio/tar.gz/v32.6.10
+  version: v32.6.10, 2026-11-04
+  version_check: GitHub API `repos/jgraph/drawio/releases/latest`
+  contents: 69 sidebar libraries incl. AWS4, Azure2, GCP3, Kubernetes, Cisco19, IBM, AlibabaCloud, BPMN,
+    C4, ER, UML25, Sysml, ArchiMate3/4
+  licence_terms: 'Code: "licensed under the Apache License 2.0". Shapes carry "may not be used as software
+    assets in, distributed for use with, or incorporated into Atlassian products ... This restriction
+    does not apply to end-user diagram output" (README.md, stencils LICENSE). "Some icons are originally
+    defined by third-party copyright holders"'
+  modification_terms: derivatives ("conversions to other formats") carry the same Atlassian restriction
+  renders: shape geometry for BPMN, UML, ArchiMate, SysML, C4 that Mermaid lacks
+  commit_verdict: 'Unclear: Apache-2.0 code plus Atlassian carve-out, and publisher shapes inside keep
+    publisher terms (AWS, Azure, Cisco). Legal call'
+  downloaded_to: drawio/v32.6.10/drawio-v32.6.10.tar.gz b83e3d92c44bc18c3829a9b3005c89221acaadc824f2901246f2a071856468a0
+- publisher: Iconify
+  package: '@iconify-json/cbi'
+  format: n/a
+  url: not downloaded
+  version: n/a
+  version_check: n/a
+  contents: 1806 icons
+  licence_terms: CC-BY-NC-SA-4.0 (collections.json)
+  modification_terms: NC-SA
+  renders: n/a
+  commit_verdict: 'No: non-commercial'
+  downloaded_to: not downloaded
+Openly licensed sets:
+- publisher: IBM
+  package: '@carbon/icons (upstream of Iconify carbon)'
+  format: svg (npm)
+  url: https://registry.npmjs.org/@carbon/icons/-/icons-11.92.0.tgz
+  version: 11.92.0, 2026-11-04
+  version_check: npm `dist-tags.latest` (monorepo release v11.120.0 2026-11-04)
+  contents: 2779 SVG at 32px, metadata.json with names and categories. Includes about 208 `ibm-*` product
+    glyphs and 52 `logo-*` brand glyphs
+  licence_terms: 'tarball LICENSE: "Apache License Version 2.0, January 2004"'
+  modification_terms: Apache-2.0
+  renders: generic infra glyphs, network (router, switch-layer-2/3, firewall, load-balancer-*, vpn, dns-services,
+    content-delivery-network)
+  commit_verdict: 'Yes (Apache-2.0). trademark: yes for `ibm-*` and `logo-*` names only'
+  downloaded_to: dl (deleted)
+- publisher: IBM
+  package: '@carbon/pictograms'
+  format: svg (npm)
+  url: https://registry.npmjs.org/@carbon/pictograms/-/pictograms-12.88.0.tgz
+  version: 12.88.0, 2026-11-04
+  version_check: npm `dist-tags.latest`
+  contents: 1576 SVG pictograms (cloud, data, server, containers ...), larger line illustrations
+  licence_terms: npm license "Apache-2.0" (LICENSE file in tarball)
+  modification_terms: Apache-2.0
+  renders: large concept pictograms
+  commit_verdict: 'Yes (Apache-2.0). trademark: yes for IBM/partner-named ones (cloud--oracle, cloud--sap,
+    cloud--vmware ...)'
+  downloaded_to: dl (deleted)
+- publisher: Interop Tokyo ShowNet NOC
+  package: shownet-icons
+  format: svg + ai + pptx
+  url: https://codeload.github.com/interop-tokyo-shownet/shownet-icons/tar.gz/HEAD
+  version: no release, last commit 2025-06-18 ("ShowNet Icons 2025.pptx")
+  version_check: 'GitHub commits API `repos/interop-tokyo-shownet/shownet-icons/commits?per_page=1`. Annual
+    (event-tied), 17 months since last: borderline unmaintained'
+  contents: '92 SVG: L1-L7 network devices (router-va, L2 switch, L4-firewall, L4-vpn, L4-cache, L2-ap,
+    L7-server, L7-storage, server-vm, cloud, dwdm, roadm, tap)'
+  licence_terms: '"ShowNet Icons (c) by 2025 Interop Tokyo ShowNet NOC Team. ShowNet Icons is licensed
+    under a Creative Commons Attribution 4.0 International License." (https://github.com/interop-tokyo-shownet/shownet-icons/blob/HEAD/LICENSE.txt)'
+  modification_terms: CC BY 4.0 permits adaptation with attribution
+  renders: network topology by OSI layer
+  commit_verdict: Yes, attribution, CC-BY-4.0
+  downloaded_to: not downloaded
+- publisher: ecceman
+  package: affinity (network topology symbols)
+  format: svg
+  url: https://codeload.github.com/ecceman/affinity/tar.gz/HEAD
+  version: no release, last commit 2021-07-17 (repo pushed 2024-06-13)
+  version_check: GitHub commits API. UNMAINTAINED
+  contents: '556 SVG: naked + circle/square styles in 4 colours: router, switch, switch_multilayer, firewall,
+    loadbalancer, server, server-cluster, storage, nas, hub, client, cloud, ldap ...'
+  licence_terms: '"This is free and unencumbered software released into the public domain." (Unlicense,
+    https://github.com/ecceman/affinity/blob/master/LICENSE)'
+  modification_terms: '"Anyone is free to copy, modify, publish ..."'
+  renders: manufacturer-neutral network topology
+  commit_verdict: Yes (Unlicense = public-domain dedication, CC0-equivalent)
+  downloaded_to: not downloaded
+- publisher: Red Hat Ansible
+  package: network-automation/networking-icons
+  format: svg + png
+  url: https://codeload.github.com/network-automation/networking-icons/tar.gz/HEAD
+  version: no release, last commit 2022-09-23
+  version_check: GitHub commits API. UNMAINTAINED
+  contents: routers, switches, servers, firewall, load_balancer, bridge, cloud, multi-cloud, tor folders,
+    3 colours x 3 sizes, plus redhatansiblelogo.svg
+  licence_terms: 'LICENSE.md = Apache License 2.0. README: "Networking icons are provided here from Red
+    Hat Ansible but available for everyone to use!"'
+  modification_terms: Apache-2.0
+  renders: network devices in Ansible colours
+  commit_verdict: 'Yes (Apache-2.0), skip redhatansiblelogo.svg (trademark: yes)'
+  downloaded_to: not downloaded
+- publisher: Lucide
+  package: lucide-static / @iconify-json/lucide
+  format: svg (npm) / iconify json
+  url: https://registry.npmjs.org/lucide-static/-/lucide-static-1.74.0.tgz
+  version: 1.74.0, 2026-11-17
+  version_check: npm `dist-tags.latest`
+  contents: 2175 icons
+  licence_terms: '"ISC License Copyright (c) 2026 Lucide Icons and Contributors" plus Feather-derived
+    icons under "The MIT License (MIT) ... Copyright (c) 2013-present Cole Bemis" (https://github.com/lucide-icons/lucide/blob/main/LICENSE)'
+  modification_terms: ISC / MIT
+  renders: generic glyphs (no load balancer, switch, CDN, DNS)
+  commit_verdict: Yes (ISC + MIT, ISC being MIT-equivalent)
+  downloaded_to: dl (deleted)
+- publisher: Microsoft
+  package: '@iconify-json/fluent (fluentui-system-icons)'
+  format: iconify json
+  url: https://registry.npmjs.org/@iconify-json/fluent/-/fluent-1.2.62.tgz
+  version: 1.2.62, 2026-11-14
+  version_check: npm `dist-tags.latest`. Upstream microsoft/fluentui-system-icons pushed 2026-11-18, no
+    GitHub releases
+  contents: 20404 icons
+  licence_terms: MIT (npm, upstream GitHub licence API)
+  modification_terms: MIT
+  renders: generic UI glyphs
+  commit_verdict: Yes (MIT)
+  downloaded_to: dl (deleted)
+- publisher: Iconify (Microsoft upstream)
+  package: '@iconify-json/codicon (VS Code)'
+  format: iconify json
+  url: https://registry.npmjs.org/@iconify-json/codicon/-/codicon-1.2.78.tgz
+  version: 1.2.78, 2026-11-14
+  version_check: npm latest
+  contents: dev glyphs
+  licence_terms: CC-BY-4.0 (npm), upstream not checked
+  modification_terms: CC BY 4.0
+  renders: dev UI glyphs
+  commit_verdict: 'Not assessed upstream: low value for diagrams'
+  downloaded_to: not downloaded
+- publisher: gilbarbara
+  package: logos
+  format: svg
+  url: https://github.com/gilbarbara/logos
+  version: no releases, pushed 2026-11-11
+  version_check: GitHub commits API
+  contents: upstream of Iconify `logos`
+  licence_terms: CC0-1.0 (GitHub licence API)
+  modification_terms: CC0
+  renders: brand logos
+  commit_verdict: 'Unclear, as Iconify `logos` row. trademark: yes'
+  downloaded_to: not downloaded
+- publisher: Apache Software Foundation
+  package: all ASF project logos (Iceberg, Spark, Kafka, Flink ... 282 project dirs)
+  format: pdf, png
+  url: <https://apache.org/logos/res/iceberg/iceberg.pdf> (pattern `res/<project>/<project>.pdf`)
+  version: no version. iceberg.pdf Last-Modified 2025-01-27, spark.pdf 2023-08-02
+  version_check: Last-Modified per file. Index https://www.apache.org/logos/res/ lists 282 project dirs
+  contents: pdf (vector) + png per project
+  licence_terms: '"our graphic logos are licensed to the public under the Apache License." (https://www.apache.org/foundation/marks/)'
+  modification_terms: as Kafka row
+  renders: data-platform nodes
+  commit_verdict: 'Yes (Apache-2.0 artwork). trademark: yes'
+  downloaded_to: not downloaded
+- publisher: The Open Group / Archi
+  package: archimatetool/archi ArchiMate element icons
+  format: png only
+  url: https://github.com/archimatetool/archi/tree/master/com.archimatetool.editor/img/archimate
+  version: release_5.11.0 tag, last commit 2026-11-09
+  version_check: GitHub tags API
+  contents: 148 PNG (74 x 1x/2x), 2 SVG in whole repo
+  licence_terms: '"The MIT License (MIT) Copyright (c) 2013-2026 Phillip Beauvoir, Jean-Baptiste Sarrodie,
+    The Open Group"'
+  modification_terms: MIT
+  renders: ArchiMate element glyphs
+  commit_verdict: 'Yes (MIT) but PNG only, so of little use. trademark: yes (ArchiMate is a Open Group
+    mark)'
+  downloaded_to: not downloaded
+- publisher: Trino
+  package: Trino logo
+  url: <https://www.apache.org/logos/res/trino/> returns 404 (not ASF)
+  licence_terms: trinodb/trino repo Apache-2.0 covers code. No logo licence found
+  commit_verdict: 'Unclear. trademark: yes'
+  downloaded_to: not downloaded
+- publisher: Node.js (OpenJS)
+  package: logos in nodejs/nodejs.org
+  format: svg
+  url: https://github.com/nodejs/nodejs.org
+  version: repo pushed 2026-11-17
+  version_check: GitHub commits API
+  contents: 11 SVGs under */logos/
+  licence_terms: repo MIT (GitHub licence API). OpenJS trademark policy not read
+  renders: Node.js node
+  commit_verdict: 'Unclear: MIT repo licence on a logo file, trademark policy unread. trademark: yes'
+  downloaded_to: not downloaded
+- publisher: CNCF
+  package: cncf/artwork (re-checked)
+  format: svg
+  url: as existing row
+  version: pushed 2026-11-16
+  licence_terms: 'LICENSE.md: "All artwork in this repo is made available under the Linux Foundation trademark
+    usage guidelines."'
+  modification_terms: none
+  commit_verdict: Unclear stands (trademark terms, no copyright licence)
+  downloaded_to: not downloaded
+- publisher: publisher
+  package: package
+  format: format
+  url: URL (download, bare)
+  version: version, release date
+  version_check: how a new version is detected
+  contents: count / contents
+  licence_terms: licence and redistribution terms (QUOTE)
+  modification_terms: modification terms (QUOTE)
+  renders: renders
+  commit_verdict: commit-the-pack verdict
+  downloaded_to: downloaded to
+- publisher: bwks
+  package: network-icons-svg
+  format: svg
+  url: https://github.com/bwks/network-icons-svg
+  version: last commit 2019-06-13
+  contents: generic + Cisco/Juniper/Arista icons
+  licence_terms: GPL-3.0 (GitHub licence API)
+  modification_terms: GPL-3.0
+  commit_verdict: No (GPL, publisher artwork, stale)
+  downloaded_to: not downloaded
+- publisher: tmusabaika
+  package: minimalistic-networking-icons
+  format: svg
+  url: https://github.com/tmusabaika/minimalistic-networking-icons
+  version: last commit 2019-02-03
+  contents: network devices
+  licence_terms: no licence (GitHub licence null)
+  commit_verdict: No (no licence)
+  downloaded_to: not downloaded
+- publisher: cidrblock
+  package: drawthe.net
+  format: svg + png
+  url: https://github.com/cidrblock/drawthe.net
+  version: v2.0.3, 2026-09-26
+  version_check: GitHub releases API
+  contents: 2073 images, mostly public/images/aws2026, azure2026, cisco2026
+  licence_terms: MIT on the repo, but the images are AWS/Azure/Cisco artwork
+  commit_verdict: No (publisher artwork under an MIT repo)
+  downloaded_to: not downloaded
+- publisher: Grafana Labs
+  package: grafana/grafana icons
+  format: svg
+  url: https://github.com/grafana/grafana
+  licence_terms: AGPL-3.0 (GitHub licence API)
+  commit_verdict: No (AGPL)
+  downloaded_to: not downloaded
+- publisher: Iconify
+  package: '@iconify-json/arcticons'
+  format: iconify json
+  url: npm
+  version: 1.2.61, 2026-11-14
+  version_check: npm
+  licence_terms: CC-BY-SA-4.0 (npm)
+  modification_terms: ShareAlike
+  commit_verdict: No (SA not on the allowed list)
+  downloaded_to: not downloaded
+- publisher: isoflow
+  package: '@isoflow/isopacks'
+  format: npm
+  url: npm
+  version: 0.0.10, 2023-10-09
+  version_check: npm
+  contents: isometric packs incl. AWS/Azure/GCP
+  licence_terms: npm license "Varies"
+  commit_verdict: No (stale, publisher artwork, mixed licence)
+  downloaded_to: not downloaded
