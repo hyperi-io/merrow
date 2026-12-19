@@ -3,6 +3,14 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.19](https://github.com/hyperi-io/merrow/compare/v0.1.18...v0.1.19) (2026-12-19)
+
+### Bug Fixes
+
+* **ci:** pin the commit-msg hook's uvx fallback to Python 3.15 ([f1ffb46](https://github.com/hyperi-io/merrow/commit/f1ffb46f14230003aa6cf5ad61d93401ed624258))
+* **style:** name merrow chart for dot, dumbbell and heat charts ([6624fc5](https://github.com/hyperi-io/merrow/commit/6624fc5e60ed9fcad1b578f702b650bf02175f4f)), closes [#D3D3D3](https://github.com/hyperi-io/merrow/issues/D3D3D3) [#2D333B](https://github.com/hyperi-io/merrow/issues/2D333B)
+* **write:** parse optional undirected edges and disable stages ([e817c77](https://github.com/hyperi-io/merrow/commit/e817c7716f2110530a3b254951c259a94f281c80))
+
 ## [0.1.18](https://github.com/hyperi-io/merrow/compare/v0.1.17...v0.1.18) (2026-12-19)
 
 ### Bug Fixes
