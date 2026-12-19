@@ -17,6 +17,7 @@ from merrow import MerrowError, browser, bundle, config, iconpack, post
 from merrow.fence import fences
 
 _ICONIFY_ID = re.compile(r"IconifyId[0-9a-f]+")
+_ID = re.compile(r'\bid="([^"]+)"')
 _PATH_DATA = re.compile(r'( d=")([^"]*)(")')
 _LONG_DECIMAL = re.compile(r"(-?\d+\.\d{2})\d+")
 
@@ -93,6 +94,24 @@ def _stable_ids(svg: str, prefix: str) -> str:
     )
 
 
+def unscoped(svg: str, root: str) -> list[str]:
+    """Return the ids in `svg` that don't carry the diagram's `root` id, which collide when two diagrams share a page."""
+    return sorted({found for found in _ID.findall(svg) if root not in found})
+
+
+def _scoped_ids(svg: str, root: str) -> str:
+    """Return the SVG with every id that lacks `root` renamed under it, and each `#` reference to one renamed to match.
+
+    Mermaid's edge ids and placed group-icon bodies don't carry the diagram's id.
+    """
+    loose = unscoped(svg, root)
+    if not loose:
+        return svg
+    named = "|".join(re.escape(found) for found in sorted(loose, key=len, reverse=True))
+    svg = re.sub(rf'\bid="({named})"', rf'id="{root}-\1"', svg)
+    return re.sub(rf"#({named})(?![\w-])", rf"#{root}-\1", svg)
+
+
 def svg_id(name: str, theme: str) -> str:
     """Return the SVG id a diagram renders under: from its name, so a render repeats whatever else is in the batch."""
     return "d-" + re.sub(r"[^A-Za-z0-9_-]", "-", f"{name}-{theme}")
@@ -145,7 +164,7 @@ class Session:
             raise RenderError(f"{name} ({theme}): {failure.message}") from failure
         if groups := post.marks(source):
             svg = post.group_icons(self.page, svg, groups, self._packs, suffix)
-        return _trimmed(_stable_ids(svg, shown_id))
+        return _trimmed(_scoped_ids(_stable_ids(svg, shown_id), shown_id))
 
 
 @contextlib.contextmanager
