@@ -81,7 +81,7 @@ A destination sets the width and height limits and which themes render. Set `fon
 
 ## Getting help
 
-Open an issue: https://github.com/hyperi-io/merrow/issues
+Open an issue: <https://github.com/hyperi-io/merrow/issues>
 
 ## Contributing
 
