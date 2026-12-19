@@ -76,7 +76,7 @@ def _free(wanted: str, taken: set[str]) -> str:
 
 
 def stages(graph: Graph, max_ranks: int, title: str) -> Layout:
-    """Return the graph as pattern B when its chain runs past `max_ranks`, else LR.
+    """Return the graph as pattern B when its chain runs past `max_ranks`, else LR, and always LR when it is 0.
 
     Ranks split evenly into stage groups titled from `title` (`{n}` is the
     stage number). Edges inside a stage stay. Edges between two stages merge
@@ -84,7 +84,7 @@ def stages(graph: Graph, max_ranks: int, title: str) -> Layout:
     label, so a bypass stays on the diagram.
     """
     rank = ranks(graph)
-    if rank is None or max(rank.values(), default=0) < max_ranks:
+    if max_ranks <= 0 or rank is None or max(rank.values(), default=0) < max_ranks:
         return Layout(graph, "LR")
     count = max(rank.values()) + 1
     stage_count = math.ceil(count / max_ranks)

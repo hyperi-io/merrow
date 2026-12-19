@@ -270,10 +270,10 @@ def test_a_forced_font_replaces_every_font_family(
             "profile mine has no class_properties: set it, or extend a profile that does",
         ),
         (
-            "profiles:\n  house:\n    layout: {max_ranks: 0}\n",
+            "profiles:\n  house:\n    layout: {max_ranks: -1}\n",
             None,
             profile.ProfileError,
-            "layout.max_ranks must be 1 or more",
+            "layout.max_ranks can't be negative",
         ),
         (
             "profiles:\n  house:\n    default_class: nope\n",

@@ -78,6 +78,15 @@ def _label(node: Node) -> str:
     return f'["{text}"]'
 
 
+# Mermaid's link for each (optional, directed) pair.
+_ARROWS = {
+    (False, True): "-->",
+    (False, False): "---",
+    (True, True): "-.->",
+    (True, False): "-.-",
+}
+
+
 def flowchart(
     graph: Graph,
     direction: str,
@@ -126,8 +135,7 @@ def flowchart(
     emit(None, "  ")
     for edge in graph.edges:
         source, target = mermaid_id(edge.source, ids), mermaid_id(edge.target, ids)
-        line = "-.-" if edge.optional else "--"
-        arrow = f"{line}>" if edge.directed else f"{line}-"
+        arrow = _ARROWS[edge.optional, edge.directed]
         if edge.label:
             lines.append(f"  {source} {arrow}|{_piped(edge.label)}| {target}")
         else:

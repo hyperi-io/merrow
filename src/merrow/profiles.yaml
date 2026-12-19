@@ -55,7 +55,7 @@ profiles:
       # The alignment rules A1 to A5 print without failing a diagram.
       warn: [rank-line, same-size, centred-fan, even-ports, row-line]
     # A chain of more ranks than this is drawn as pattern B, in stages titled
-    # from `stage_title` (`{n}` is the stage number).
+    # from `stage_title` (`{n}` is the stage number). 0 never stages.
     layout:
       max_ranks: 4
       stage_title: "Stage {n}"
