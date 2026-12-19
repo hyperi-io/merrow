@@ -414,9 +414,11 @@ One template a level and form is in [diagram-templates.md](diagram-templates.md)
 
 ## Charts and images
 
-Mermaid draws flows and structure. Anything plotted from data or from a function is a matplotlib chart, saved as SVG, committed beside the script that makes it.
+Mermaid draws flows and structure. Anything plotted from data or from a function is a chart, saved as SVG, committed beside the file or script that makes it.
 
-- One script per chart or per set, in `docs/img/`, with its dependencies in a PEP 723 block pinned `==`. Regenerate with `uv run docs/img/<name>.py`. Name that command in the doc.
+- A dot, dumbbell or heat chart is `merrow chart render <file> --out docs/img --page`, from a chart file (YAML or JSON) or a bare TSV data file. merrow draws the light and dark pair in the profile's chart tokens, lints it and prints the `<picture>` block. `merrow chart schema` prints the chart file's format, and [charts.md](charts.md) is its guide.
+- Any other chart, such as a line, a curve or a scatter, is a matplotlib script. It holds to the rules below and copies the palette, so it matches merrow's charts.
+- One chart file or script per chart or per set, in `docs/img/`. A script carries its dependencies in a PEP 723 block pinned `==`. Name the command that regenerates it in the doc: `merrow chart render ...` or `uv run docs/img/<name>.py`.
 - Output SVG, never PNG, unless the data is dense enough to push the file past the size limit.
 - Set `svg.hashsalt` and `metadata={"Date": None}` so two runs are byte-identical and a drift check can compare them.
 - Write two files, `<name>-light.svg` and `<name>-dark.svg`, from the one script. Canvases are `#FFFFFF` and `#0D1117`. No single grey reaches 4.5:1 on both, so one transparent image fails for text. Text meets 4.5:1 and lines meet 3:1 on their canvas.
@@ -424,12 +426,13 @@ Mermaid draws flows and structure. Anything plotted from data or from a function
 - Alt text is required. State what the chart shows and the conclusion, not "a chart".
 - Under 100 KB per SVG. Over it, thin the points or `rasterized=True` the dense layer. Relative paths on GitHub, absolute URLs for a README that leaves GitHub.
 - Colour encodes a category and never stands alone, as in a diagram.
-- The chart palette is this table, and a script copies its values. Categories run in order, 4 at most. Lines meet 3:1 and ink meets 4.5:1 on their canvas.
+- The chart palette is this table, the house profile's chart tokens, and a script copies its values. Categories run in order, 4 at most. Lines meet 3:1 and ink meets 4.5:1 on their canvas.
 
 | Value | Light | Dark |
 |---|---|---|
 | Canvas | `#FFFFFF` | `#0D1117` |
-| Ink: text, axes, ticks | `#0F172A` | `#E6EDF3` |
+| Ink: text, axes, ticks | `#000647` | `#E6EDF3` |
+| Grid | `#D3D3D3` | `#2D333B` |
 | Category 1 | `#0072B2` | `#56B4E9` |
 | Category 2 | `#009E73` | `#009E73` |
 | Category 3 | `#CC79A7` | `#CC79A7` |
@@ -452,7 +455,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 THEMES = {
-    "light": ("#FFFFFF", "#0F172A", "#0072B2"),
+    "light": ("#FFFFFF", "#000647", "#0072B2"),
     "dark": ("#0D1117", "#E6EDF3", "#56B4E9"),
 }
 x = np.linspace(-6, 6, 200)
@@ -469,10 +472,11 @@ for name, (bg, ink, line) in THEMES.items():
         )
     }
     with plt.rc_context(rc):
-        fig, ax = plt.subplots(figsize=(6, 3))
+        fig, ax = plt.subplots(figsize=(6, 3), layout="constrained")
         ax.plot(x, 1 / (1 + np.exp(-x)), color=line, linewidth=2)
         ax.set(xlabel="x", ylabel=r"$\sigma(x)$")
         fig.savefig(f"docs/img/sigmoid-{name}.svg", metadata={"Date": None})
+        plt.close(fig)
 ```
 
 ## Checking
