@@ -1,7 +1,7 @@
 [project]
 name = "merrow"
 version = "0.1.0"
-description = "Mermaid diagram automation for people, now updated for AI too."
+description = "Automate matching diagrams and charts, using your own style or the icon sets and standards the industry publishes."
 readme = "README.md"
 requires-python = ">=3.15"
 license = "Apache-2.0"
