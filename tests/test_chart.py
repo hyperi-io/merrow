@@ -10,8 +10,8 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from typer.testing import CliRunner
 
-from merrow import config, destination
-from merrow.chart import build, data, draw, lint, model, publish, theme
+from merrow import config, destination, font
+from merrow.chart import build, data, lint, model, publish, theme
 from merrow.chart.draw import trimmed
 from merrow.cli import app
 
@@ -476,10 +476,10 @@ def tiny_font(cmap):
     ],
 )
 def test_an_svg_embeds_only_the_glyphs_its_text_draws(svg, glyphs):
-    chart_font = draw.Font(
+    chart_font = font.Font(
         "Tiny", tiny_font({"a": "a", "b": "b", "c": "c", "&": "ampersand"})
     )
-    out = draw.embedded(svg, chart_font)
+    out = font.embedded(svg, chart_font)
     if glyphs is None:
         assert out == svg
         return
