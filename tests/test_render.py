@@ -14,6 +14,13 @@ from merrow.lint import icons
 ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>'
 
 
+def group(pattern: str | re.Pattern[str], text: str) -> str:
+    """Return the first group of `pattern` in `text`, failing the test where none matches."""
+    found = re.search(pattern, text)
+    assert found is not None, f"{pattern} not in {text[:200]}"
+    return found[1]
+
+
 def test_markdown_yields_each_mermaid_fence_and_mmd_yields_the_file(tmp_path):
     page = tmp_path / "arch.md"
     page.write_text(
@@ -229,8 +236,7 @@ def test_motion_runs_a_dot_down_each_arrow_or_marks_it_for_the_page(
         arrows = re.findall(r"<path [^>]*flowchart-link[^>]*>", svg)
         assert len(arrows) == 3
         steps = {
-            re.search(r'data-id="[^"]*-L_(\w+?)_\d+"', arrow)[1]: arrow
-            for arrow in arrows
+            group(r'data-id="[^"]*-L_(\w+?)_\d+"', arrow): arrow for arrow in arrows
         }
         dots = re.findall(rf'<path [^>]*class="{root}-dot"[^>]*>', svg)
         if motion == "hook":
@@ -241,7 +247,7 @@ def test_motion_runs_a_dot_down_each_arrow_or_marks_it_for_the_page(
                 ("a_1_c", 0, "#2EA4F6"),
             ]:
                 arrow = steps[ends]
-                assert " flow" in re.search(r'class="([^"]*)"', arrow)[1]
+                assert " flow" in group(r'class="([^"]*)"', arrow)
                 assert f"--step: {step}" in arrow and f'data-colour="{colour}"' in arrow
             return
         if motion == "none":
@@ -249,8 +255,8 @@ def test_motion_runs_a_dot_down_each_arrow_or_marks_it_for_the_page(
             return
         assert len(dots) == 3 and all('pathLength="100"' in dot for dot in dots)
         path = re.compile(r'\sd="([^"]*)"')
-        assert [path.search(dot)[1] for dot in dots] == [
-            path.search(arrow)[1] for arrow in arrows
+        assert [group(path, dot) for dot in dots] == [
+            group(path, arrow) for arrow in arrows
         ], "each dot runs the path of the arrow before it"
         assert f"@keyframes {root}-flow" in svg
         assert f"animation:{root}-flow 2s linear 2" in svg
@@ -370,7 +376,7 @@ def test_a_png_destination_shoots_each_svg_at_its_scale_with_no_dots(
     svg = (tmp_path / "css" / "p-dark.svg").read_text(encoding="utf-8")
     assert 'class="d-p-dark-dot"' in svg, "the SVG runs dots"
     assert shot["css"] == shot["none"], "a still shows no dot"
-    width = float(re.search(r'<svg[^>]* width="([\d.]+)"', svg)[1])
+    width = float(group(r'<svg[^>]* width="([\d.]+)"', svg))
     png_width = struct.unpack(">I", shot["css"][16:20])[0]
     assert abs(png_width - 2 * width) <= 2, "twice the SVG's size"
 
