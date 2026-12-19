@@ -1190,6 +1190,12 @@ def _icons(result):
     _ends(result, 4, (650, 90), (650, 125))
 
 
+def _cylinders(result, *indices):
+    for index in indices:
+        result["boxes"][index]["cylinder"] = True
+    _shift(result, 3, grow=10)
+
+
 def _transposed(result):
     for box in result["boxes"]:
         x0, y0, x1, y1 = box["box"]
@@ -1213,6 +1219,12 @@ def _transposed(result):
         ),
         (
             lambda result: _shift(result, 3, grow=10),
+            "LR",
+            [("same-size", "A2 one rank, heights differ: `C` 70, `D` 90 px")],
+        ),
+        (lambda result: _cylinders(result, 3), "LR", []),
+        (
+            lambda result: _cylinders(result, 2, 3),
             "LR",
             [("same-size", "A2 one rank, heights differ: `C` 70, `D` 90 px")],
         ),
@@ -1248,6 +1260,8 @@ def _transposed(result):
         "icon_sizes_and_ports",
         "rank_line",
         "same_size",
+        "a_cylinder_beside_a_box",
+        "two_cylinders_differ",
         "centred_fan",
         "even_ports_off_centre",
         "even_ports_uneven_gaps",
@@ -1428,15 +1442,31 @@ def test_an_alignment_finding_warns_unless_the_profile_fails_it(
     repo.mkdir()
     (repo / "merrow.yaml").write_text(merrow_yaml, encoding="utf-8")
     monkeypatch.setenv("MERROW_REFERENCES", f'["{repo}"]')
-    # A cylinder and a two-line box in one rank differ in height.
+    # A one-line and a two-line box in one rank differ in height.
     Path("flow.mmd").write_text(
-        GOOD + '    sources -->|rejects| dead["Dead letter<br/>topic"]\n',
+        GOOD
+        + '    sources -->|rejects| dead["Dead letter<br/>topic"]\n'
+        + '    sources -->|copies| copy["Copy"]\n',
         encoding="utf-8",
     )
     assert dc.main(["flow.mmd"]) == code
     out = capsys.readouterr().out
     for line in said:
         assert line in out, out
+
+
+def test_a_rendered_cylinder_keeps_its_own_height(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    repo = tmp_path / "realm"
+    repo.mkdir()
+    (repo / "merrow.yaml").write_text("", encoding="utf-8")
+    monkeypatch.setenv("MERROW_REFERENCES", f'["{repo}"]')
+    Path("flow.mmd").write_text(
+        GOOD + '    sources -->|rejects| dead["Dead letter<br/>topic"]\n',
+        encoding="utf-8",
+    )
+    assert dc.main(["flow.mmd"]) == 0
+    assert "same-size" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
