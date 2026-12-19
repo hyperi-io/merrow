@@ -3,6 +3,12 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.15](https://github.com/hyperi-io/merrow/compare/v0.1.14...v0.1.15) (2026-12-19)
+
+### Bug Fixes
+
+* **lint:** report stale fenced diagrams ([8e0d546](https://github.com/hyperi-io/merrow/commit/8e0d5464af9fd01920dfd862f8d0256c53caf1cc))
+
 ## [0.1.14](https://github.com/hyperi-io/merrow/compare/v0.1.13...v0.1.14) (2026-12-19)
 
 ### Bug Fixes
