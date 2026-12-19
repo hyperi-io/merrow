@@ -59,6 +59,8 @@ def render(
         BrowserError: A web clip's browser doesn't start.
         DownloadError: The VHS download failed.
     """
+    # VHS runs in the clip file's directory, so a relative screenshot path would land there.
+    out_dir = out_dir.resolve()
     names = list(wanted) or formats(settings)
     ffmpeg = encode.ffmpeg_path(settings)
     encode.check(ffmpeg, settings, names)

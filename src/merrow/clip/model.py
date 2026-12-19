@@ -1,6 +1,7 @@
 """The clip file: one terminal or web walkthrough, scene by scene."""
 
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -13,6 +14,20 @@ from merrow import MerrowError
 
 class ClipError(MerrowError):
     """A clip file is wrong, or a recording or encode failed."""
+
+
+class _Loader(yaml.SafeLoader):
+    """YAML 1.2 booleans, so a bare `on:` key stays the string `on`."""
+
+
+_BOOL = "tag:yaml.org,2002:bool"
+_Loader.yaml_implicit_resolvers = {
+    first: [(tag, regexp) for tag, regexp in resolvers if tag != _BOOL]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_Loader.add_implicit_resolver(
+    _BOOL, re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF")
+)
 
 
 class _Strict(BaseModel):
@@ -241,7 +256,9 @@ def read(path: Path) -> Terminal | Web:
     text = path.read_text(encoding="utf-8")
     try:
         loaded = (
-            json.loads(text) if path.suffix.lower() == ".json" else yaml.safe_load(text)
+            json.loads(text)
+            if path.suffix.lower() == ".json"
+            else yaml.load(text, Loader=_Loader)  # noqa: S506 -- a SafeLoader subclass
         )
     except (json.JSONDecodeError, yaml.YAMLError) as error:
         raise ClipError(f"{path}: {error}") from None
