@@ -1,10 +1,11 @@
 """A web clip recorded with Playwright in merrow's own Chrome."""
 
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from merrow import browser
 from merrow.clip.model import ClipError, Crop, Web, WebStep
@@ -36,8 +37,14 @@ def address(url: str, base: Path) -> str:
     return (base / url).resolve().as_uri()
 
 
-def _step(page: Any, step: WebStep, use: Any) -> None:
-    """Do one action, then pause."""
+def _step(page: Any, step: WebStep, use: Any, url: str) -> None:
+    """Do one action, then pause. `url` is the clip's page, which `goto` resolves against.
+
+    Raises:
+        ClipError: A `fill` names a variable that isn't set.
+    """
+    if step.goto:
+        page.goto(urljoin(url, step.goto), wait_until="networkidle")
     if step.click:
         page.get_by_text(step.click, exact=True).first.click()
     if step.tap:
@@ -46,6 +53,18 @@ def _step(page: Any, step: WebStep, use: Any) -> None:
         page.get_by_label(step.type.label, exact=True).first.click()
         delay = use["typing_ms"] if step.type.delay_ms is None else step.type.delay_ms
         page.keyboard.type(step.type.text, delay=delay)
+    if step.fill:
+        value = os.environ.get(step.fill.env)
+        if not value:
+            raise ClipError(f"fill {step.fill.label!r}: {step.fill.env} is not set")
+        page.get_by_label(step.fill.label, exact=True).first.fill(value)
+    if step.choose:
+        page.get_by_label(step.choose.label, exact=True).first.click()
+        page.get_by_title(step.choose.option, exact=True).first.click()
+    if step.code:
+        page.locator(step.code.editor).first.click()
+        delay = use["typing_ms"] if step.code.delay_ms is None else step.code.delay_ms
+        page.keyboard.type(step.code.text, delay=delay)
     if step.press:
         page.get_by_role("button", name=step.press).first.click()
     page.wait_for_timeout(use["step_ms"] if step.wait is None else step.wait)
@@ -81,7 +100,8 @@ def record(
     after each step's pause.
 
     Raises:
-        ClipError: A step or the crop anchor can't be found on the page.
+        ClipError: A step or the crop anchor can't be found on the page, or a
+            `fill` variable isn't set.
         BrowserError: No browser starts.
     """
     from playwright.sync_api import Error, sync_playwright
@@ -104,11 +124,14 @@ def record(
             page = context.new_page()
             # The recording starts when the page opens.
             opened = begun = time.monotonic()
+            url = address(clip.url, base)
             try:
-                page.goto(address(clip.url, base), wait_until="networkidle")
+                page.goto(url, wait_until="networkidle")
+                for step in clip.setup:
+                    _step(page, step, use, url)
                 begun = time.monotonic()
                 for number, step in enumerate(clip.steps, 1):
-                    _step(page, step, use)
+                    _step(page, step, use, url)
                     if shots:
                         box = _box(page, clip.crop, size) if clip.crop else box
                         taken.append(shots / f"{clip.id}-{number}.png")
