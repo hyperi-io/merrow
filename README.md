@@ -57,7 +57,7 @@ Open `out/demo-light.svg` to see the diagram. Its Mermaid is in `out/demo.mmd`, 
 
 ## Configuration
 
-Settings come in layers: merrow's defaults, then the reference repos you list, then `settings.yaml` in the working directory, then `MERROW_*` environment variables. A reference repo is where your company's objects, profiles and brand live, so merrow itself stays neutral. Ours is `hyperi-merrow`.
+Settings come in layers: merrow's defaults, then the reference repos you list, then `settings.yaml` in the working directory, then `~/.config/merrow/settings.yaml`, then `MERROW_*` environment variables. Your user file wins over the working directory's, so set `MERROW_REFERENCES='["<path>"]'` to point one run at another reference repo. A reference repo is where your company's objects, profiles and brand live, so merrow itself stays neutral. Ours is `hyperi-merrow`.
 
 The settings you'll most likely change:
 
