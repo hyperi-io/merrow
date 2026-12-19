@@ -1385,6 +1385,19 @@ def by_theme(found: Mapping[str, Sequence[str]]) -> list[str]:
     return listed
 
 
+def stale(source: str, profile: Profile, by_ref: Mapping[str, Any]) -> bool:
+    """Return whether `merrow diagram apply` would rewrite a managed diagram."""
+    # Imported here: apply reads this module's source helpers.
+    from merrow.apply import apply, managed
+
+    if not managed(source, by_ref):
+        return False
+    try:
+        return apply(source, profile, by_ref).rstrip("\n") != source.rstrip("\n")
+    except ValueError:
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     """Check every diagram in the files named, print one verdict a diagram, and return the exit code."""
     parser = argparse.ArgumentParser(
@@ -1468,7 +1481,9 @@ def main(argv: list[str] | None = None) -> int:
     known = icons.known_keys(config.pack_files(settings).values())
     aligned = alignment(settings)
     report: list[Verdict] = []
-    for block, results, profile in zip(blocks, measured, chosen, strict=True):
+    for block, results, profile, as_written in zip(
+        blocks, measured, chosen, fenced, strict=True
+    ):
         problems = source_problems(block, CLASS_LINES, profile, object_names)
         has_icon = any(pattern.search(block.source) for pattern in patterns)
         if block.caption is not None and where.images(has_icon):
@@ -1494,13 +1509,24 @@ def main(argv: list[str] | None = None) -> int:
         result = next(iter(results.values()), None) if results else None
         if results:
             kind, direction = diagram_type(block.source)
-            problems += by_theme(
+            drawn = by_theme(
                 {
-                    theme: layout_problems(drawn, where, profile, kind in _LANDSCAPE)
-                    + alignment_problems(drawn, direction, aligned)
-                    for theme, drawn in results.items()
+                    theme: layout_problems(look, where, profile, kind in _LANDSCAPE)
+                    + alignment_problems(look, direction, aligned)
+                    for theme, look in results.items()
                 }
             )
+            # A fence draws as written, so an older look's marks are apply's to fix.
+            if drawn and as_written and stale(block.source, profile, by_ref):
+                drawn = [
+                    finding(
+                        "stale",
+                        f"the frontmatter or class block is older than the {profile.name} "
+                        "profile's, and the page draws in that old look: run "
+                        "`merrow diagram apply` on the page, then lint again",
+                    )
+                ]
+            problems += drawn
         kept = unwaived(problems, profile.waive)
         warned = [problem for problem in kept if finding_id(problem) in profile.warn]
         report.append(Verdict(block.name, unwaived(kept, profile.warn), result, warned))

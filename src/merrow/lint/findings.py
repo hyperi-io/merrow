@@ -60,6 +60,7 @@ IDS = frozenset(
         "same-size",
         "sequence-colour",
         "skip-arrow",
+        "stale",
         "state-default-class",
         "state-direction",
         "stray-mark",

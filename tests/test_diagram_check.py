@@ -1376,6 +1376,37 @@ def test_a_blank_arrow_label_or_a_mark_clear_of_the_drawing_is_a_stray(
     assert moved.startswith('"yes" clear of the drawing at '), moved
 
 
+def test_a_fence_in_an_older_look_names_apply_not_its_marks(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    parts = ROOT / "tests" / "fixtures" / "parts.yaml"
+    result = CliRunner().invoke(
+        app, ["graph", "write", str(parts), "--out", str(tmp_path)]
+    )
+    assert result.exit_code == 0, result.output
+    written = (tmp_path / "parts.mmd").read_text(encoding="utf-8")
+    old = written.replace("config:\n", "config:\n  layout: dagre\n", 1).replace(
+        HIDE_BLANK, ""
+    )
+    for name, source in (("old", old), ("current", written)):
+        fence = [
+            "Parts reach the record through two parsers.",
+            "",
+            "```mermaid",
+            source.rstrip("\n"),
+            "```",
+        ]
+        page = [*fence, "", "*Figure 1. L4 Parts -- Parsers.*", ""]
+        Path(f"{name}.md").write_text("\n".join(page), encoding="utf-8")
+    dc.main(["old.md", "current.md"])
+    said = capsys.readouterr().out
+    old_says, current_says = said.split("current.md", 1)
+    assert "[stale]" in old_says and "merrow diagram apply" in old_says
+    assert "[stray-mark]" not in old_says
+    assert "[stale]" not in current_says
+
+
 @pytest.mark.parametrize(
     ("merrow_yaml", "code", "said"),
     [
