@@ -3,6 +3,20 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.16](https://github.com/hyperi-io/merrow/compare/v0.1.15...v0.1.16) (2026-12-19)
+
+### Bug Fixes
+
+* **clip:** resolve a relative --out and read on: as a key ([86cf771](https://github.com/hyperi-io/merrow/commit/86cf771fe5442708480c7210c74c463c42baef4c))
+* **docs:** fit the architecture diagram to the page width ([c38b312](https://github.com/hyperi-io/merrow/commit/c38b31275f85568a462f610c02cfa5a3a8f421bb))
+* **docs:** wrap the source register's bare URLs ([7b8bc98](https://github.com/hyperi-io/merrow/commit/7b8bc98d7481924f489d36398c7b43ca44a39ba4))
+* **lint:** compare cylinder heights only with cylinders ([c977d4c](https://github.com/hyperi-io/merrow/commit/c977d4cb44a3e710bda0676986364cef45995072))
+* **quality:** name code reached outside vulture's view ([996d929](https://github.com/hyperi-io/merrow/commit/996d9293f28a933cdb633f8c990a4ebdafad9ac0))
+* **render:** move the embedded font out of the chart drawer ([2d24edf](https://github.com/hyperi-io/merrow/commit/2d24edf55296f3058463414dd9e3e179d64311df))
+* **render:** scope every SVG id to its diagram ([2e9066b](https://github.com/hyperi-io/merrow/commit/2e9066b07944943ed2cddade5ccf4fa6f2e96732))
+* **test:** filter pydot's pyparsing deprecation warning ([78d78f6](https://github.com/hyperi-io/merrow/commit/78d78f6a49bd484684e8cbfd293aa6d81f9afdf8))
+* **write:** keep a group that is a step in the flow a column ([3744f55](https://github.com/hyperi-io/merrow/commit/3744f55f08feaedb5d500772a772fcda65d2b9cb))
+
 ## [0.1.15](https://github.com/hyperi-io/merrow/compare/v0.1.14...v0.1.15) (2026-12-19)
 
 ### Bug Fixes
