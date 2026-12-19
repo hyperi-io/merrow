@@ -12,6 +12,9 @@ from merrow import bundle, config
 
 _TEXT = re.compile(r"<t(?:ext|span)\b[^>]*>([^<]*)")
 _OPEN = re.compile(r"<svg\b[^>]*>")
+_UNDRAWN = re.compile(r"<(style|title|desc)\b[^>]*>.*?</\1>", re.DOTALL)
+_NODE_TEXT = re.compile(r">([^<]+)<")
+_STACK = re.compile(r"(font-family:\s*)([^;}<>]+)")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -65,3 +68,30 @@ def embedded(svg: str, chart_font: Font) -> str:
     cut = _cut(chart_font.data, "".join(sorted(set(text))))
     style = f"<style>{chart_font.face(cut)}</style>"
     return _OPEN.sub(lambda opened: opened[0] + style, svg, count=1)
+
+
+def inlined(svg: str, chart_font: Font, family: str) -> str:
+    """Return the SVG drawing in a cut of `chart_font` named `family`, first in each font stack that names `chart_font`.
+
+    The cut holds the glyphs of every drawn text node, HTML labels included.
+    An inline SVG's `@font-face` is document-wide, so the family is the
+    diagram's own: a cut named `Inter` would shadow the page's own Inter. An
+    SVG with no stack naming `chart_font` comes back as it is.
+    """
+
+    def first(found: re.Match[str]) -> str:
+        named = (item.strip().strip("\"'") for item in found[2].split(","))
+        if chart_font.family not in named:
+            return found[0]
+        return f'{found[1]}"{family}",{found[2]}'
+
+    stacked = _STACK.sub(first, svg)
+    drawn = _UNDRAWN.sub("", svg)
+    text = "".join(html.unescape(found) for found in _NODE_TEXT.findall(drawn))
+    if stacked == svg or not text.strip():
+        return svg
+    cut = _cut(chart_font.data, "".join(sorted(set(text))))
+    face = dataclasses.replace(chart_font, family=f'"{family}"').face(cut)
+    return _OPEN.sub(
+        lambda opened: f"{opened[0]}<style>{face}</style>", stacked, count=1
+    )

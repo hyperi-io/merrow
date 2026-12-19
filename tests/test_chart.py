@@ -10,7 +10,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from typer.testing import CliRunner
 
-from merrow import config, destination, font
+from merrow import colour, config, destination, font
 from merrow.chart import build, data, lint, model, publish, theme
 from merrow.chart.draw import trimmed
 from merrow.cli import app
@@ -357,7 +357,9 @@ def test_house_chart_colours_meet_their_floors_and_scale_with_the_destination(
     light = theme.load(settings, "light", page.themes["light"], page.themes, scale=2)
     assert light.values["pt"] == 70 * 4, "a dot's area scales by the square"
     assert light.values["pad"] == pytest.approx((280 / 3.141592653589793) ** 0.5 + 8)
-    assert theme.contrast(light.values["grid"], "#FFFFFF") < 1.6, "gridlines stay quiet"
+    assert colour.contrast(light.values["grid"], "#FFFFFF") < 1.6, (
+        "gridlines stay quiet"
+    )
 
 
 def test_a_profile_colour_under_its_floor_is_a_finding(monkeypatch, tmp_path):

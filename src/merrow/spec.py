@@ -69,6 +69,7 @@ ObjectEntry = with_config(ConfigDict(extra="forbid"))(
             "icon": str,
             "shape": str,
             "group_style": str,
+            "logo": str,
         },
         total=False,
     )

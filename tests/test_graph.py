@@ -126,6 +126,35 @@ def test_mermaid_ids_are_stable_and_unique():
             ),
             {"g": ["a", "b"]},
         ),
+        (
+            Graph(
+                [Node("a", "A", group="g"), Node("b", "B", group="g"), Node("c", "C")],
+                [Edge("a", "c"), Edge("b", "c")],
+                [Group("g", "G")],
+            ),
+            {},
+        ),
+        (
+            Graph(
+                [Node("a", "A", group="g"), Node("b", "B", group="g"), Node("c", "C")],
+                [Edge("c", "a"), Edge("c", "b")],
+                [Group("g", "G")],
+            ),
+            {},
+        ),
+        (
+            Graph(
+                [
+                    Node("a", "A", group="g"),
+                    Node("b", "B", group="g"),
+                    Node("c", "C"),
+                    Node("d", "D"),
+                ],
+                [Edge("a", "c"), Edge("b", "d")],
+                [Group("g", "G")],
+            ),
+            {"g": ["a", "b"]},
+        ),
     ],
     ids=[
         "row",
@@ -134,6 +163,9 @@ def test_mermaid_ids_are_stable_and_unique():
         "single_member",
         "top_level_step_in_the_flow",
         "nested_group_an_arrow_reaches",
+        "fan_in",
+        "fan_out",
+        "no_common_target",
     ],
 )
 def test_a_group_of_unlinked_members_is_drawn_as_a_row(graph, expected):

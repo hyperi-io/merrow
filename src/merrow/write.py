@@ -137,13 +137,22 @@ def flowchart(
     return "\n".join(lines) + "\n"
 
 
+def _fan(inside: set[str], graph: Graph) -> bool:
+    """Return whether every member of a group sends to one common node, or takes from one."""
+    sent = [{e.target for e in graph.edges if e.source == n} for n in inside]
+    taken = [{e.source for e in graph.edges if e.target == n} for n in inside]
+    return bool(set.intersection(*sent) or set.intersection(*taken))
+
+
 def rows(graph: Graph) -> dict[str, list[str]]:
     """Return each leaf group of 2 or more unlinked members, with its node ids.
 
     Mermaid stacks such a group's members down the page. Laid out left to right
     and chained in order, the group reads as a row of like things. A top-level
     group an arrow reaches or leaves whole is a step in the main flow, so its
-    row would only lengthen the line: it stays a column.
+    row would only lengthen the line: it stays a column. A fan, every member
+    sending to one node or taking from one, stays a column too, which its
+    arrows converge on.
     """
     parents = {group.parent for group in graph.groups}
     steps = {end for e in graph.edges for end in (e.source, e.target)} & {
@@ -159,12 +168,15 @@ def rows(graph: Graph) -> dict[str, list[str]]:
             continue
         inside = set(node_ids)
         linked = any(e.source in inside and e.target in inside for e in graph.edges)
-        if len(node_ids) > 1 and not linked:
+        if len(node_ids) > 1 and not linked and not _fan(inside, graph):
             found[group_id] = node_ids
     return found
 
 
 GROUP_ICON = "%% merrow:group-icon"
+NODE_LOGO = "%% merrow:node-logo"
+# The class a node with a logo joins, whose CSS pads its label for the logo.
+LOGO_CLASS = "logo"
 
 
 def misfits(profile: Profile, known: L1Object) -> list[str]:
@@ -251,6 +263,7 @@ def diagram(
     bound, problems = bind(graph, library)
     styles: dict[str, list[str]] = {}
     labels: dict[str, str] = {}
+    logos: dict[str, str] = {}
     for node in bound.nodes:
         known = library.get(node.object) if node.object else None
         if known is not None:
@@ -267,6 +280,10 @@ def diagram(
             continue
         style = (known.style if known else "") or profile.default_class
         styles.setdefault(style, []).append(node.id)
+        # A profile with no logo class, so no room for one, draws the node without it.
+        if known is not None and known.logo and LOGO_CLASS in profile.classes:
+            logos[node.id] = known.logo
+            styles.setdefault(LOGO_CLASS, []).append(node.id)
         labels[node.id] = profile_label(profile, node, known.shape if known else None)
     if direction == "TB":
         layout = Layout(bound, "TB")
@@ -310,6 +327,7 @@ def diagram(
             for gid, known in group_objects.items()
             if known is not None and known.icon
         ]
+    tail += [f"{NODE_LOGO} {mermaid_id(n, ids)} {key}" for n, key in logos.items()]
     return f"{profile.fronts['flowchart']}\n{body}" + "".join(
         f"  {line}\n" for line in tail
     )

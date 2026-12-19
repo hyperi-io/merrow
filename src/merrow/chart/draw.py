@@ -9,7 +9,7 @@ from typing import Any
 
 from merrow import MerrowError, bundle, render
 from merrow.chart.build import Drawn
-from merrow.chart.theme import contrast, mix
+from merrow.colour import contrast, mix
 from merrow.font import Font, embedded, font
 
 SCRIPT = Path(__file__).with_name("chart.js")
@@ -96,7 +96,7 @@ class Drawer:
         self.page = page
         self.browser = browser_name
         self._font = chart_font
-        self._shots: dict[float, Any] = {}
+        self._shots = render.Shots(page.context.browser)
 
     def svg(
         self, drawn: Drawn, values: Mapping[str, Any]
@@ -130,28 +130,12 @@ class Drawer:
         scale: float,
         frame: Sequence[int] | None = None,
     ) -> None:
-        """Write an SVG as a PNG at `scale`, fitted to a `frame` of width and height in px when given."""
-        if scale not in self._shots:
-            shot = self.page.context.browser.new_page(device_scale_factor=scale)
-            shot.route("**/*", lambda route: route.abort())
-            self._shots[scale] = shot
-        shot = self._shots[scale]
-        width, height = size(svg)
-        if frame:
-            fit = min(frame[0] * 0.94 / width, frame[1] * 0.94 / height)
-            fitted = svg.replace("<svg ", '<svg style="width:100%;height:100%" ', 1)
-            body = (
-                f'<div id="f" style="width:{frame[0]}px;height:{frame[1]}px;display:flex;'
-                f'align-items:center;justify-content:center;background:{canvas}">'
-                f'<div style="width:{width * fit}px;height:{height * fit}px">{fitted}</div></div>'
-            )
-        else:
-            body = f'<div id="f" style="display:inline-block;background:{canvas}">{svg}</div>'
-        shot.set_content(
-            f"<!doctype html><style>body{{margin:0;background:{canvas}}}</style>{body}"
-        )
-        shot.evaluate("document.fonts.ready.then(() => true)")
-        shot.locator("#f").screenshot(path=str(target))
+        """Write an SVG as a PNG at `scale`, fitted to a `frame` of width and height in px when given.
+
+        Raises:
+            ChartRenderError: The SVG root has no width and height.
+        """
+        self._shots.png(svg, target, canvas, scale, frame, size(svg))
 
 
 @contextlib.contextmanager

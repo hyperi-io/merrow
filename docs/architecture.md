@@ -103,7 +103,7 @@ Each box in Figure 1, where its code lives under `src/merrow/` and what it decid
 | Icon packs | `sources/`, `sources.yaml`, `sources.lock.yaml`, `convert/`, `packs.py`, `naming.py` | Which download, pinned, and each icon's key and title. Paths and sizes stay as published |
 | Config cascade | `config.py`, `profile.py`, `destination.py`, `objects.py` | Defaults, then reference repos, then local settings |
 | Writer | `write.py`, `compose.py`, `spec.py`, `patterns.py` | Labels, classes, groups, rows and stages |
-| Render | `render.py`, `post.py`, `bundle.py`, `browser.py` | Mermaid in light and dark, then group icons |
+| Render | `render.py`, `post.py`, `paint.py`, `font.py`, `bundle.py`, `browser.py` | Mermaid in light and dark, then group icons, node logos and the profile's paint |
 | Lint | `lint/diagram_check.py` | Source checks, then size and lines on the render |
 
 A pack builds the first time a diagram needs it, or by `merrow pack build`. The config cascade ends in `settings.yaml` and `MERROW_*` variables. The writer stacks a boundary that runs wide and breaks a long chain into stages. Render draws through Playwright, and lint measures crossings and skip arrows on that render.
@@ -198,9 +198,13 @@ flowchart LR
 
 A profile is a set of DTCG token files plus templates in `profiles.yaml`. `house` is merrow's neutral look. `aws` draws AWS icons at their artwork size with the group styles from AWS's deck. A reference repo adds a token file to restyle a profile, or defines a profile with `extends:` and names just what changes.
 
+Mermaid fills a class with one flat colour. A profile's `paint:` entry adds gradient fills, a glow, dots along the arrows and node logos, all from its tokens, drawn by `src/merrow/paint.py` and `render.py` after Mermaid. Each class line keeps a flat fill, so a renderer without merrow still draws it. The profile fails to load when its text colour falls under 4.5:1 anywhere on a gradient, or its dots run past 5 s.
+
 ## A destination is where the diagram is published
 
 A destination in `destinations.yaml` holds what depends on the page: the column, the width and height limits, and the themes rendered to SVG. `page` is a docs page and the default, and `slide` is a deck. The profile and the destination are set separately, so `aws` lints for a page or a slide with no second profile. A reference repo defines a destination with `extends:`, such as a docs site with a 692 px column.
+
+A web page that puts the SVG in its own markup sets `inline:`. The SVG then scales to its column up to its drawn width, takes the page's background, and embeds the glyphs it draws under a font family of its own, because an inline `@font-face` is document-wide. Its ids start with the destination's `id_prefix`, so two diagrams share a page. `motion:` runs the dots in the SVG's own CSS, marks each arrow for the page's script, or plays none, and `png:` adds a still of each SVG.
 
 ## Objects are drawn the same everywhere
 

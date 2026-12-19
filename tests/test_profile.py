@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from typer.testing import CliRunner
@@ -82,6 +83,60 @@ def test_a_profile_extending_house_restyles_it_per_theme(monkeypatch, tmp_path):
     assert "stroke:#2EA4F6" in dark.boundary
     assert light.class_lines == house.class_lines, "only the group colour moved"
     assert light.limits == house.limits, "the rest comes from house"
+
+
+PAINTED = """profiles:
+  web:
+    extends: house
+    tokens: [profiles/house.tokens.json, realm.tokens.json]
+    paint:
+      ink: "{web.ink}"
+      fills:
+        navy: {stops: ["{web.navy.0}", "{web.navy.1}"], angle: 90}
+      classes:
+        load: {fill: navy, glow: true}
+      glow: {std_deviation: 6, colour: "{web.blue}", opacity: 0.6}
+"""
+
+
+def _web(ink: str) -> dict:
+    colour = {"$type": "color"}
+    return {
+        "web": {
+            "ink": colour | {"$value": ink},
+            "blue": colour | {"$value": "#2EA4F6"},
+            "navy": {
+                "0": colour | {"$value": "#081350"},
+                "1": colour | {"$value": "{web.blue.dark}"},
+            },
+            "blue.dark": colour | {"$value": "#1259C9"},
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    ("ink", "said"),
+    [
+        ("#FFFFFF", None),
+        ("#081350", "class load: text #081350 on #081350 in fill navy is 1.00:1"),
+    ],
+    ids=["white-on-navy-loads", "navy-on-navy-is-refused"],
+)
+def test_a_profiles_paint_loads_its_fills_and_checks_its_text(
+    monkeypatch, tmp_path, ink, said
+):
+    settings = realm(monkeypatch, tmp_path, PAINTED, _web(ink))
+    if said:
+        with pytest.raises(profile.ProfileError, match=re.escape(said)):
+            profile.load(settings, "web")
+        return
+    web = profile.load(settings, "web")
+    assert web.paint is not None
+    assert web.paint.fills["navy"].stops == ("#081350", "#1259C9"), (
+        "an alias to an alias resolves"
+    )
+    assert web.paint.classes == {"load": "navy"} and web.paint.glows == {"load"}
+    assert profile.load(settings, "house").paint is None
 
 
 @pytest.mark.parametrize(
@@ -311,6 +366,55 @@ def test_a_destination_extending_page_changes_what_it_names(monkeypatch, tmp_pat
         "site": (False, False),
         "slide": (True, True),
     }
+    assert (page.id_prefix, page.inline) == ("d-", None), "a linked file, d- ids"
+
+
+@pytest.mark.parametrize(
+    ("where", "drawn"),
+    [("page", "flowchart LR"), ("portrait", "flowchart TB")],
+    ids=["the_files_own", "the_destinations"],
+)
+def test_a_destination_direction_draws_every_diagram_its_way(
+    monkeypatch, tmp_path, where, drawn
+):
+    realm(
+        monkeypatch,
+        tmp_path,
+        "destinations:\n  portrait:\n    extends: page\n    direction: TB\n",
+    )
+    path = tmp_path / "pipe.yaml"
+    path.write_text(
+        "title: L2 Services -- Pipe\ndescription: A sends to B.\n"
+        "nodes:\n  - {id: a, label: A}\n  - {id: b, label: B}\n"
+        "edges:\n  - {source: a, target: b}\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    result = CliRunner().invoke(
+        app, ["graph", "render", str(path), "--out", str(out), "--destination", where]
+    )
+    assert result.exit_code == 0, result.output
+    assert f"\n{drawn}\n" in (out / "pipe.mmd").read_text(encoding="utf-8")
+
+
+def test_an_inline_destination_holds_its_prefix_and_how_it_writes(
+    monkeypatch, tmp_path
+):
+    settings = realm(
+        monkeypatch,
+        tmp_path,
+        "destinations:\n  web:\n    extends: page\n    id_prefix: hy-\n"
+        "    inline: {font: embed, background: transparent, responsive: true, max_bytes: 150000}\n"
+        "  bare:\n    extends: page\n    inline: {}\n",
+    )
+    web = destination.load(settings, "web")
+    assert web.id_prefix == "hy-"
+    assert web.inline == destination.Inline(
+        font=True, background=False, responsive=True, max_bytes=150000
+    )
+    assert destination.load(settings, "bare").inline == destination.Inline(), (
+        "an empty entry keeps the theme's background and the drawn size, no font, no cap"
+    )
 
 
 ICON_PAGE = """# Deploy
@@ -388,6 +492,46 @@ def test_a_fence_the_destination_cant_draw_is_named(
             "destinations:\n  a:\n    extends: page\n    images: {themes: [sepia]}\n",
             "destination a renders theme sepia, which render.themes doesn't define",
         ),
+        (
+            "destinations:\n  a:\n    extends: page\n    motion: smil\n",
+            "destination a has motion smil: one of css, hook, none",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    direction: BT\n",
+            "destination a has direction 'BT': LR or TB",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    png: yes please\n",
+            "destination a has png 'yes please': true or false",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    png_scales: [2, 0]\n",
+            r"destination a has png_scales \[2, 0\]: a list of numbers above 0",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    id_prefix: 9x\n",
+            "destination a has id_prefix '9x': a letter, then",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    inline: embed\n",
+            "destination a has inline 'embed': a mapping",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    inline: {fonts: embed}\n",
+            "destination a sets inline.fonts: inline takes font, background, responsive, max_bytes",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    inline: {background: none}\n",
+            "destination a has inline.background 'none': one of theme, transparent",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    inline: {responsive: yes please}\n",
+            "destination a has inline.responsive 'yes please': one of true, false",
+        ),
+        (
+            "destinations:\n  a:\n    extends: page\n    inline: {max_bytes: -1}\n",
+            r"destination a has inline.max_bytes -1: a whole number of bytes, 0 for no limit",
+        ),
     ],
     ids=[
         "unknown",
@@ -398,6 +542,16 @@ def test_a_fence_the_destination_cant_draw_is_named(
         "no_mermaid",
         "unknown_mermaid",
         "unknown_theme",
+        "unknown_motion",
+        "bottom_up",
+        "png_word",
+        "png_zero_scale",
+        "prefix_digit_first",
+        "inline_not_a_mapping",
+        "inline_unknown_key",
+        "inline_unknown_background",
+        "inline_word_for_a_bool",
+        "inline_negative_bytes",
     ],
 )
 def test_a_broken_destination_is_named(monkeypatch, tmp_path, merrow_yaml, said):

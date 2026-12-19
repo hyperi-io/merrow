@@ -31,6 +31,9 @@ destinations:
     # Charts: `scale` multiplies type and marks, `png` adds a PNG at each of
     # `png_scales`, `frame` fits the chart to a fixed canvas, `max_rows` is lint's.
     chart: {scale: 1, png: false, png_scales: [2]}
+    # A page holding the SVG in its own markup sets `inline:` (font, background,
+    # responsive, max_bytes) and `id_prefix`. `motion: css | hook | none` runs a
+    # profile's dots, and `png: true` adds a PNG at each of `png_scales`.
   # A slide in a deck: no live Mermaid, one theme, a wide page.
   slide:
     limits: {column: 1600, max_width: 2400, max_height: 1600}

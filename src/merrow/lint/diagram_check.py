@@ -47,6 +47,7 @@ from merrow.fence import fences, inside
 from merrow.lint import icons
 from merrow.lint.findings import finding, finding_id, unwaived
 from merrow.objects import by_class_name, library
+from merrow.paint import Paint
 from merrow.profile import Profile, load, owner
 from merrow.render import is_markdown
 
@@ -787,6 +788,22 @@ def layout_problems(
         )
         for name in result.get("unscoped", [])
     ]
+    if moving := result.get("moving", 0):
+        problems.append(
+            finding(
+                "motion",
+                f"{moving} dots still move under reduced motion or leave their arrow's path",
+            )
+        )
+    cap = where.inline.max_bytes if where.inline else 0
+    if cap and result.get("bytes", 0) > cap:
+        problems.append(
+            finding(
+                "bytes",
+                f"{result['bytes']} bytes as {where.name} takes it inline, "
+                f"limit {cap} (inline.max_bytes)",
+            )
+        )
     problems += [
         finding("skip-arrow", f"skip arrow, it jumps a box between its ends: {line}")
         for line in result["skips"]
@@ -1313,6 +1330,13 @@ window.measure = (drawn, dir, join, touch, head) => {
 """
 
 
+# Runs after measure, with reduced motion emulated: the dots that still move or
+# have left the path of the arrow before them.
+_MOVING = """root => [...document.querySelectorAll('#o .' + CSS.escape(root + '-dot'))]
+  .filter(dot => getComputedStyle(dot).animationName !== 'none'
+    || dot.getAttribute('d') !== dot.previousElementSibling?.getAttribute('d')).length"""
+
+
 def render(
     blocks: list[Block],
     where: Destination,
@@ -1321,6 +1345,7 @@ def render(
     fenced: Sequence[bool],
     script: Path | None = None,
     png: Path | None = None,
+    paints: Callable[[str], Mapping[str, Paint]] | None = None,
 ) -> tuple[list[dict[str, dict]], str]:
     """Lay each diagram out as ``where`` publishes it, once a theme, and return its measurements by theme.
 
@@ -1331,16 +1356,18 @@ def render(
     in place of the pinned one, and ``png`` a directory for screenshots. The
     browser's name comes back too.
     """
-    from merrow.render import RenderError, session, svg_id, unscoped
+    from merrow.render import RenderError, session, unscoped
 
     results: list[dict[str, dict]] = []
     if not blocks:
         return results, ""
     join = alignment(settings).join_px
     ends = settings.get("lint")["ends"]
-    with session(settings, where.limits["column"], script) as drawing:
+    with session(settings, where.limits["column"], script, where) as drawing:
         page = drawing.page
         page.add_script_tag(content=_MEASURE)
+        if where.motion == "css":
+            page.emulate_media(reduced_motion="reduce")
         for block, fence in zip(blocks, fenced, strict=True):
             direction = diagram_type(block.source)[1]
             measured: dict[str, dict] = {}
@@ -1350,8 +1377,9 @@ def render(
                     if fence
                     else themed(block.source)
                 )
+                painted = {} if fence or paints is None else paints(block.source)
             except ValueError as error:
-                sources = {}
+                sources, painted = {}, {}
                 failed = f"merrow diagram apply: {error}"
             for theme, look in where.themes.items():
                 if theme not in sources:
@@ -1359,7 +1387,14 @@ def render(
                     continue
                 extra = where.fence_config if fence else None
                 try:
-                    svg = drawing.draw(block.name, sources[theme], theme, look, extra)
+                    svg = drawing.draw(
+                        block.name,
+                        sources[theme],
+                        theme,
+                        look,
+                        extra,
+                        painted.get(theme),
+                    )
                 except RenderError as error:
                     said = re.sub(r"\s+", " ", str(error))[:300]
                     measured[theme] = {"ok": False, "error": said}
@@ -1371,9 +1406,12 @@ def render(
                 call = [svg, direction, join, ends["touch_px"], ends["arrowhead_px"]]
                 measured[theme] = page.evaluate("args => window.measure(...args)", call)
                 if not fence and measured[theme].get("ok"):
-                    measured[theme]["unscoped"] = unscoped(
-                        svg, svg_id(block.name, theme)
-                    )
+                    root = drawing.root(block.name, theme)
+                    measured[theme]["unscoped"] = unscoped(svg, root)
+                    published = drawing.published(svg, root)
+                    measured[theme]["bytes"] = len(published.encode())
+                    if where.motion == "css":
+                        measured[theme]["moving"] = page.evaluate(_MOVING, root)
                 if png:
                     png.mkdir(parents=True, exist_ok=True)
                     stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", block.name)
@@ -1488,7 +1526,14 @@ def main(argv: list[str] | None = None) -> int:
 
         looks = Looks(settings, where.themes, by_ref, default)
         found, browser = render(
-            blocks, where, settings, looks.themed, fenced, args.mermaid, args.png
+            blocks,
+            where,
+            settings,
+            looks.themed,
+            fenced,
+            args.mermaid,
+            args.png,
+            looks.paints,
         )
         measured[:] = found
         drawn_with = (
