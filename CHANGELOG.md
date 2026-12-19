@@ -3,6 +3,14 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.17](https://github.com/hyperi-io/merrow/compare/v0.1.16...v0.1.17) (2026-12-19)
+
+### Bug Fixes
+
+* **docs:** rewrite the README, hero and docs pages ([8e4fa64](https://github.com/hyperi-io/merrow/commit/8e4fa643908f134b9faa93a47b8c214648cb6176))
+* **lint:** accept a finding per diagram and sign web clips in off camera ([8eef392](https://github.com/hyperi-io/merrow/commit/8eef39290cf54a012efd63eb96ee83466ae278ee))
+* **render:** paint gradients, glow, logos and arrow dots for web pages ([e490d5f](https://github.com/hyperi-io/merrow/commit/e490d5f53819bdd9302d625e8c8724fe9401ad07))
+
 ## [0.1.16](https://github.com/hyperi-io/merrow/compare/v0.1.15...v0.1.16) (2026-12-19)
 
 ### Bug Fixes
