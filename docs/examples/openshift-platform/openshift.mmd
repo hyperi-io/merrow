@@ -61,7 +61,6 @@ flowchart LR
     scheduler@{ icon: "starter:scheduler", label: "Scheduler<br/>places pods on nodes", pos: "b", h: 32 }
   end
   subgraph compute["Compute machines"]
-    direction LR
     kubelet@{ icon: "redhat:server", label: "kubelet<br/>starts and stops containers", pos: "b", h: 36 }
     crio@{ icon: "redhat:container", label: "CRI-O<br/>container engine", pos: "b", h: 36 }
     proxy@{ icon: "starter:router", label: "Service proxy<br/>pod networking across workers", pos: "b", h: 32 }
@@ -70,7 +69,6 @@ flowchart LR
   clusterops --> etcd
   olm --> addons
   controlplane --> compute
-  kubelet ~~~ crio ~~~ proxy
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A

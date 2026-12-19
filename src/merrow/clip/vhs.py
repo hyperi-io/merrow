@@ -3,6 +3,7 @@
 import hashlib
 import io
 import platform
+import shutil
 import sys
 import tarfile
 import zipfile
@@ -46,6 +47,20 @@ def _member(data: bytes, url: str, exe: str) -> bytes:
                     if handle is not None:
                         return handle.read()
     raise ClipError(f"{url} has no {exe}")
+
+
+def ttyd_path() -> str:
+    """Return the ttyd on PATH, which VHS records a terminal through by that name.
+
+    Raises:
+        ClipError: It isn't installed.
+    """
+    found = shutil.which("ttyd")
+    if not found:
+        raise ClipError(
+            "ttyd isn't installed: VHS records terminal clips through the host's ttyd"
+        )
+    return found
 
 
 def ensure(settings: Any) -> Path:

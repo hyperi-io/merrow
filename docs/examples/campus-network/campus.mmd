@@ -54,7 +54,6 @@ flowchart LR
   accDescr: Traffic from the internet enters at the core layer, which holds the internet gateways, and passes down through distribution to access, where end-stations and servers connect. Redrawn from the three-layer hierarchical network design model described on Wikipedia as Hierarchical internetworking model.
   internet@{ icon: "starter:cloud", label: "Internet", pos: "b", h: 32 }
   subgraph core["Core layer"]
-    direction LR
     firewall@{ icon: "starter:firewall", label: "Firewall<br/>internet gateway", pos: "b", h: 32 }
     core_routers@{ icon: "starter:router", label: "Core routers<br/>high-speed, redundant", pos: "b", h: 32 }
   end
@@ -62,7 +61,6 @@ flowchart LR
     dist_switches@{ icon: "starter:switch", label: "Distribution switches<br/>routing, filtering and QoS", pos: "b", h: 32 }
   end
   subgraph access["Access layer"]
-    direction LR
     access_switches@{ icon: "starter:switch", label: "Access switches<br/>low cost per port", pos: "b", h: 32 }
     stations@{ icon: "starter:browser", label: "End-stations", pos: "b", h: 32 }
     servers@{ icon: "starter:server", label: "Servers", pos: "b", h: 32 }
@@ -70,8 +68,6 @@ flowchart LR
   internet --> core
   core --> distribution
   distribution --> access
-  firewall ~~~ core_routers
-  access_switches ~~~ stations ~~~ servers
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A

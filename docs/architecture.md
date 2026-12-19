@@ -63,14 +63,12 @@ flowchart TB
   docs("<b>Docs pages</b>")
   subgraph merrow["merrow"]
     direction LR
-    sources("<b>Sources</b><br/><span>fetch and pin</span>")
-    packs("<b>Icon packs</b><br/><span>converters</span>")
+    packs("<b>Icon packs</b><br/><span>fetched, pinned, converted</span>")
     config("<b>Config cascade</b><br/><span>objects and profiles</span>")
     writer("<b>Writer</b><br/><span>graph to Mermaid</span>")
     render("<b>Render</b><br/><span>SVG in a browser page</span>")
     lint("<b>Lint</b><br/><span>the standard's checks</span>")
   end
-  sources --> packs
   packs --> writer
   config --> writer
   writer --> render
@@ -79,7 +77,7 @@ flowchart TB
   refs -->|"layers"| merrow
   authors -->|"diagram files"| merrow
   merrow -->|"SVG"| docs
-  class publishers,refs,authors,sources,packs,config,writer,render,lint,docs part
+  class publishers,refs,authors,packs,config,writer,render,lint,docs part
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A
@@ -102,8 +100,7 @@ Each box in Figure 1, where its code lives under `src/merrow/` and what it decid
 
 | Part | Code | What it decides |
 | --- | --- | --- |
-| Sources | `sources/`, `sources.yaml`, `sources.lock.yaml` | Which download, pinned, and when a release is out |
-| Icon packs | `convert/`, `packs.py`, `naming.py` | Each icon's key and title. Paths and sizes stay as published |
+| Icon packs | `sources/`, `sources.yaml`, `sources.lock.yaml`, `convert/`, `packs.py`, `naming.py` | Which download, pinned, and each icon's key and title. Paths and sizes stay as published |
 | Config cascade | `config.py`, `profile.py`, `destination.py`, `objects.py` | Defaults, then reference repos, then local settings |
 | Writer | `write.py`, `compose.py`, `spec.py`, `patterns.py` | Labels, classes, groups, rows and stages |
 | Render | `render.py`, `post.py`, `bundle.py`, `browser.py` | Mermaid in light and dark, then group icons |

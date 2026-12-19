@@ -781,6 +781,13 @@ def layout_problems(
         finding("overlap", f"R4 overlap: {line}") for line in result["overlaps"]
     ]
     problems += [
+        finding(
+            "id-scope",
+            f"an id outside the diagram's own, which collides when two share a page: {name}",
+        )
+        for name in result.get("unscoped", [])
+    ]
+    problems += [
         finding("skip-arrow", f"skip arrow, it jumps a box between its ends: {line}")
         for line in result["skips"]
     ]
@@ -940,19 +947,26 @@ def _rank_problems(
             )
         # An icon node's box holds its label, whose length sets the size.
         shaped = [i for i in members if not boxes[i]["icon"]]
-        for axis, word in ((0, "width"), (1, "height")):
-            sizes = [size[i][axis] for i in shaped]
-            if len(sizes) > 1 and max(sizes) - min(sizes) > limits.size_share * max(
-                sizes
-            ):
-                problems.append(
-                    finding(
-                        "same-size",
-                        f"A2 one rank, {word}s differ: "
-                        + ", ".join(f"{name[i]} {size[i][axis]:.0f}" for i in shaped)
-                        + f" px, limit {limits.size_share:.0%}",
+        # Mermaid adds a cylinder's end caps to its height, so a cylinder's height is
+        # held only against other cylinders.
+        kinds = [
+            [i for i in shaped if bool(boxes[i].get("cylinder")) is cylinder]
+            for cylinder in (False, True)
+        ]
+        for axis, word, sets in ((0, "width", [shaped]), (1, "height", kinds)):
+            for same in sets:
+                sizes = [size[i][axis] for i in same]
+                if len(sizes) > 1 and max(sizes) - min(sizes) > limits.size_share * max(
+                    sizes
+                ):
+                    problems.append(
+                        finding(
+                            "same-size",
+                            f"A2 one rank, {word}s differ: "
+                            + ", ".join(f"{name[i]} {size[i][axis]:.0f}" for i in same)
+                            + f" px, limit {limits.size_share:.0%}",
+                        )
                     )
-                )
         if after is None or len(after.boxes) != len(members):
             continue
         for i, j in zip(members, after.boxes, strict=True):
@@ -1147,7 +1161,9 @@ window.measure = (drawn, dir, join, touch, head) => {
     }
     return [tops.length, label.querySelectorAll('br').length + 1];
   };
-  const nodes = [...svg.querySelectorAll('g.node, g.icon-shape')].map(el => ({name: text(el), b: box(el), lines: lines(el), icon: el.classList.contains('icon-shape')}));
+  // Mermaid draws a cylinder as one path that opens on its lid's arc.
+  const cylinder = el => /^M[-\d.]+,[-\d.]+\s*a/.test(el.querySelector(':scope > path')?.getAttribute('d') || '');
+  const nodes = [...svg.querySelectorAll('g.node, g.icon-shape')].map(el => ({name: text(el), b: box(el), lines: lines(el), icon: el.classList.contains('icon-shape'), cylinder: cylinder(el)}));
   const groups = [...svg.querySelectorAll('g.cluster')].map(el => ({name: text(el) || '(group)', b: box(el), group: true,
     rim: box(el.querySelector('rect') || el)}));
   const ends = nodes.concat(groups);
@@ -1180,7 +1196,7 @@ window.measure = (drawn, dir, join, touch, head) => {
     const tenth = v => Math.round(v * 10) / 10, area = b => (b.x1 - b.x0) * (b.y1 - b.y0);
     const home = n => groups.reduce((best, g, i) => inside([(n.b.x0 + n.b.x1) / 2, (n.b.y0 + n.b.y1) / 2], g.b, 0)
       && (best < 0 || area(g.b) < area(groups[best].b)) ? i : best, -1);
-    res.boxes = nodes.map(n => ({name: n.name, box: [n.b.x0, n.b.y0, n.b.x1, n.b.y1].map(tenth), group: home(n), icon: n.icon}));
+    res.boxes = nodes.map(n => ({name: n.name, box: [n.b.x0, n.b.y0, n.b.x1, n.b.y1].map(tenth), group: home(n), icon: n.icon, cylinder: n.cylinder}));
     res.links = edges.filter(e => !e.from.group && !e.to.group).map(e => ({from: nodes.indexOf(e.from), to: nodes.indexOf(e.to),
       ends: [e.p[0], e.p[e.p.length - 1]].map(p => p.map(tenth))}));
     // Two arrows drawn on one line: an unbroken run of one's points, 3 px apart, lies on the other for
@@ -1315,7 +1331,7 @@ def render(
     in place of the pinned one, and ``png`` a directory for screenshots. The
     browser's name comes back too.
     """
-    from merrow.render import RenderError, session
+    from merrow.render import RenderError, session, svg_id, unscoped
 
     results: list[dict[str, dict]] = []
     if not blocks:
@@ -1354,6 +1370,10 @@ def render(
                 )
                 call = [svg, direction, join, ends["touch_px"], ends["arrowhead_px"]]
                 measured[theme] = page.evaluate("args => window.measure(...args)", call)
+                if not fence and measured[theme].get("ok"):
+                    measured[theme]["unscoped"] = unscoped(
+                        svg, svg_id(block.name, theme)
+                    )
                 if png:
                     png.mkdir(parents=True, exist_ok=True)
                     stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", block.name)
@@ -1383,6 +1403,19 @@ def by_theme(found: Mapping[str, Sequence[str]]) -> list[str]:
         )
         listed += [shown] * max(counts.values())
     return listed
+
+
+def stale(source: str, profile: Profile, by_ref: Mapping[str, Any]) -> bool:
+    """Return whether `merrow diagram apply` would rewrite a managed diagram."""
+    # Imported here: apply reads this module's source helpers.
+    from merrow.apply import apply, managed
+
+    if not managed(source, by_ref):
+        return False
+    try:
+        return apply(source, profile, by_ref).rstrip("\n") != source.rstrip("\n")
+    except ValueError:
+        return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1468,7 +1501,9 @@ def main(argv: list[str] | None = None) -> int:
     known = icons.known_keys(config.pack_files(settings).values())
     aligned = alignment(settings)
     report: list[Verdict] = []
-    for block, results, profile in zip(blocks, measured, chosen, strict=True):
+    for block, results, profile, as_written in zip(
+        blocks, measured, chosen, fenced, strict=True
+    ):
         problems = source_problems(block, CLASS_LINES, profile, object_names)
         has_icon = any(pattern.search(block.source) for pattern in patterns)
         if block.caption is not None and where.images(has_icon):
@@ -1494,13 +1529,24 @@ def main(argv: list[str] | None = None) -> int:
         result = next(iter(results.values()), None) if results else None
         if results:
             kind, direction = diagram_type(block.source)
-            problems += by_theme(
+            drawn = by_theme(
                 {
-                    theme: layout_problems(drawn, where, profile, kind in _LANDSCAPE)
-                    + alignment_problems(drawn, direction, aligned)
-                    for theme, drawn in results.items()
+                    theme: layout_problems(look, where, profile, kind in _LANDSCAPE)
+                    + alignment_problems(look, direction, aligned)
+                    for theme, look in results.items()
                 }
             )
+            # A fence draws as written, so an older look's marks are apply's to fix.
+            if drawn and as_written and stale(block.source, profile, by_ref):
+                drawn = [
+                    finding(
+                        "stale",
+                        f"the frontmatter or class block is older than the {profile.name} "
+                        "profile's, and the page draws in that old look: run "
+                        "`merrow diagram apply` on the page, then lint again",
+                    )
+                ]
+            problems += drawn
         kept = unwaived(problems, profile.waive)
         warned = [problem for problem in kept if finding_id(problem) in profile.warn]
         report.append(Verdict(block.name, unwaived(kept, profile.warn), result, warned))

@@ -3,6 +3,45 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.16](https://github.com/hyperi-io/merrow/compare/v0.1.15...v0.1.16) (2026-12-19)
+
+### Bug Fixes
+
+* **clip:** resolve a relative --out and read on: as a key ([86cf771](https://github.com/hyperi-io/merrow/commit/86cf771fe5442708480c7210c74c463c42baef4c))
+* **docs:** fit the architecture diagram to the page width ([c38b312](https://github.com/hyperi-io/merrow/commit/c38b31275f85568a462f610c02cfa5a3a8f421bb))
+* **docs:** wrap the source register's bare URLs ([7b8bc98](https://github.com/hyperi-io/merrow/commit/7b8bc98d7481924f489d36398c7b43ca44a39ba4))
+* **lint:** compare cylinder heights only with cylinders ([c977d4c](https://github.com/hyperi-io/merrow/commit/c977d4cb44a3e710bda0676986364cef45995072))
+* **quality:** name code reached outside vulture's view ([996d929](https://github.com/hyperi-io/merrow/commit/996d9293f28a933cdb633f8c990a4ebdafad9ac0))
+* **render:** move the embedded font out of the chart drawer ([2d24edf](https://github.com/hyperi-io/merrow/commit/2d24edf55296f3058463414dd9e3e179d64311df))
+* **render:** scope every SVG id to its diagram ([2e9066b](https://github.com/hyperi-io/merrow/commit/2e9066b07944943ed2cddade5ccf4fa6f2e96732))
+* **test:** filter pydot's pyparsing deprecation warning ([78d78f6](https://github.com/hyperi-io/merrow/commit/78d78f6a49bd484684e8cbfd293aa6d81f9afdf8))
+* **write:** keep a group that is a step in the flow a column ([3744f55](https://github.com/hyperi-io/merrow/commit/3744f55f08feaedb5d500772a772fcda65d2b9cb))
+
+## [0.1.15](https://github.com/hyperi-io/merrow/compare/v0.1.14...v0.1.15) (2026-12-19)
+
+### Bug Fixes
+
+* **lint:** report stale fenced diagrams ([8e0d546](https://github.com/hyperi-io/merrow/commit/8e0d5464af9fd01920dfd862f8d0256c53caf1cc))
+
+## [0.1.14](https://github.com/hyperi-io/merrow/compare/v0.1.13...v0.1.14) (2026-12-19)
+
+### Bug Fixes
+
+* **chart:** draw house-look charts from data files ([#64](https://github.com/hyperi-io/merrow/issues/64)) ([3ef66f4](https://github.com/hyperi-io/merrow/commit/3ef66f486e30cc12ee44211fc1ecda2794e66284))
+* **ci:** pass the CI tools app key to hyperi-ci's workflow ([#61](https://github.com/hyperi-io/merrow/issues/61)) ([b71c228](https://github.com/hyperi-io/merrow/commit/b71c22811129d7e5375ecabb70f284dcaf8e09e1))
+* **ci:** select runners from the org map ([d61c1ee](https://github.com/hyperi-io/merrow/commit/d61c1eeb9bd2196f241a021b79184df5939724e7))
+* **ci:** take the macOS and Windows install runners from the org map ([79b8236](https://github.com/hyperi-io/merrow/commit/79b82364d0787e7e96d782809600df5ac0c2cfac))
+* **clip:** hold an end frame and save a frame for each scene ([#67](https://github.com/hyperi-io/merrow/issues/67)) ([404fae0](https://github.com/hyperi-io/merrow/commit/404fae06f473f5a6f52e3eada2f2fc21c6ad3700))
+* **clip:** name a missing ttyd before a terminal recording ([96ac33b](https://github.com/hyperi-io/merrow/commit/96ac33bc3f4b874b89cb39f2497c000a7d2a960a))
+* **clip:** record terminal and web clips as animated images ([#66](https://github.com/hyperi-io/merrow/issues/66)) ([d79c4c0](https://github.com/hyperi-io/merrow/commit/d79c4c0cf27f2b9bcf256627d575dc3cd8746210))
+* **deps:** update dompurify to 3.5.1 ([1e32675](https://github.com/hyperi-io/merrow/commit/1e32675d4a7e0acc261409d5f38c2de9e5e1210e))
+* **download:** use local DNS and allow private addresses ([#63](https://github.com/hyperi-io/merrow/issues/63)) ([72d8e81](https://github.com/hyperi-io/merrow/commit/72d8e81867d04c112be6e16f3801ffd6ace17d34))
+* **layout:** balance flowcharts and lint their alignment ([9d8fe48](https://github.com/hyperi-io/merrow/commit/9d8fe48511183f7ce2b7121be2f991a83149419f))
+* **packs:** build a missing icon pack the first time a diagram needs it ([#62](https://github.com/hyperi-io/merrow/issues/62)) ([6e69804](https://github.com/hyperi-io/merrow/commit/6e69804cecdbbe9449b7b2112e989d7b014a05d4))
+* **render:** hide blank arrow labels and lint stray marks ([6ba20de](https://github.com/hyperi-io/merrow/commit/6ba20dea0c19f4b9af07d8fc2d37badf96b02619))
+* **sources:** re-pin publisher sources ([2a04df4](https://github.com/hyperi-io/merrow/commit/2a04df4035fa46696b1683b52032df7df2dd80b7))
+* update lint, render, downloads and readers ([a1b8d14](https://github.com/hyperi-io/merrow/commit/a1b8d1499a8005a781ee5a02fb1f78abf61b29f2))
+
 ## [0.1.13](https://github.com/hyperi-io/merrow/compare/v0.1.12...v0.1.13) (2026-11-28)
 
 ### Bug Fixes

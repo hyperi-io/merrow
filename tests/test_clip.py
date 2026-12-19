@@ -95,6 +95,7 @@ def tools(monkeypatch):
     monkeypatch.setattr(proc, "run", fake.run)
     monkeypatch.setattr(encode, "ffmpeg_path", lambda _settings: "ffmpeg")
     monkeypatch.setattr(vhs, "ensure", lambda _settings: Path("vhs"))
+    monkeypatch.setattr(vhs, "ttyd_path", lambda: "ttyd")
     return fake
 
 
@@ -202,6 +203,19 @@ def test_a_repl_scene_starts_the_interpreter_and_a_shell_scene_leaves_it(setting
     assert 'Type "python3 -q"\nEnter\nWait+Line@90s /' + r">>>\s*$/" in text
     assert 'Type "1+1"\nEnter\nWait+Line@90s /' + r">>>\s*$/" in text
     assert 'Hide\nType "exit()"' in text
+
+
+def test_a_bare_on_key_reads_as_on_not_true(tmp_path):
+    path = tmp_path / "s.yaml"
+    path.write_text(
+        "kind: terminal\nsession:\n  on: lab\nscenes:\n"
+        "  - title: Go\n    steps:\n      - run: ls\n",
+        encoding="utf-8",
+    )
+    clip = model.read(path)
+    assert isinstance(clip, Terminal)
+    assert clip.session is not None
+    assert clip.session.on == "lab"
 
 
 @pytest.mark.parametrize(
@@ -327,6 +341,20 @@ def test_a_failing_ffmpeg_is_reported_not_crashed_on(settings, monkeypatch):
     monkeypatch.setattr(proc, "run", failing)
     with pytest.raises(ClipError, match="no such file"):
         encode.check("ffmpeg", settings, ["webp"])
+
+
+@pytest.mark.parametrize("installed", [True, False], ids=["on_path", "missing"])
+def test_ttyd_is_found_on_path_or_named_missing(tmp_path, monkeypatch, installed):
+    if installed:
+        ttyd = tmp_path / "ttyd"
+        ttyd.write_text("#!/bin/sh\n", encoding="utf-8")
+        ttyd.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    if installed:
+        assert vhs.ttyd_path() == str(tmp_path / "ttyd")
+    else:
+        with pytest.raises(ClipError, match="ttyd isn't installed"):
+            vhs.ttyd_path()
 
 
 def test_no_ffmpeg_on_the_host_is_a_clear_error(settings, monkeypatch):
@@ -775,6 +803,22 @@ def test_a_clip_without_an_end_frame_is_cut_from_the_recording(tmp_path, tools, 
     reports(render([str(path), "--out", str(tmp_path / "o")]))
     assert drawn == []
     assert not [argv for argv, _, _ in tools.calls if "-filter_complex" in argv]
+
+
+def test_a_relative_out_reaches_vhs_as_an_absolute_path(tmp_path, tools, monkeypatch):
+    (tmp_path / "clips").mkdir()
+    path = clip_file(tmp_path / "clips", terminal())
+    monkeypatch.chdir(tmp_path)
+    reports(render([str(path), "--out", "out", "--shots"]))
+    shots = [
+        line for line in tools.tapes[0].splitlines() if line.startswith("Screenshot ")
+    ]
+    assert shots
+    assert all(
+        Path(json.loads(line.removeprefix("Screenshot "))).is_absolute()
+        for line in shots
+    )
+    assert (tmp_path / "out" / "demo-1.png").exists()
 
 
 def test_shots_write_a_png_a_scene_beside_the_poster(tmp_path, tools):

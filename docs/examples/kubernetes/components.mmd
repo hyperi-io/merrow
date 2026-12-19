@@ -54,7 +54,6 @@ flowchart LR
   accDescr: The API server is the hub. Every node's kubelet and kube-proxy talk to it, it stores state in etcd, and the scheduler and controller managers work through it. The cloud controller manager calls the cloud provider's API.
   cloud("<b>Cloud provider API</b>")
   subgraph nodes["Nodes x2"]
-    direction LR
     kubelet@{ icon: "k8s:kubelet", label: "kubelet", pos: "b", h: 17 }
     kproxy@{ icon: "k8s:k-proxy", label: "kube-proxy", pos: "b", h: 17 }
   end
@@ -72,7 +71,6 @@ flowchart LR
   api --> etcd
   api --> ctl
   ccm -.-> cloud
-  kubelet ~~~ kproxy
   sched ~~~ cm ~~~ ccm
   class cloud part
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A

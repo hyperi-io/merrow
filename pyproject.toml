@@ -70,6 +70,25 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/merrow"]
 
+# Reached by a decorator, a dict, a framework or a caller outside src/, never by a call vulture sees.
+[tool.vulture]
+ignore_decorators = ["@*.command"]
+ignore_names = [
+    "model_config",
+    "font_size",
+    "typing_ms",
+    "title_ms",
+    "step_ms",
+    "scene_ms",
+    "unmatched",
+    "titled",
+    "flavor",
+    "to_dict",
+    "from_dict",
+    "handle_starttag",
+    "handle_data",
+]
+
 [tool.ruff]
 line-length = 88
 target-version = "py315"
@@ -89,3 +108,5 @@ ban-relative-imports = "all"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# pydot 4.0.1, its latest release, calls pyparsing's setParseAction. pydot main uses set_parse_action, so drop this at its next release.
+filterwarnings = ["ignore:'setParseAction' deprecated:DeprecationWarning:pydot.dot_parser"]

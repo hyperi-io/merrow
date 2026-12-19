@@ -166,20 +166,22 @@ def tools_ensure(
 
 
 def _clip_tools(settings: Any) -> dict[str, Any]:
-    """Fetch VHS and check ffmpeg, returning what `tools ensure --clip` prints.
+    """Fetch VHS and check ttyd and ffmpeg, returning what `tools ensure --clip` prints.
 
     Raises:
-        ClipError: ffmpeg is missing, or can't write a format `clip.formats` names.
+        ClipError: ttyd or ffmpeg is missing, or ffmpeg can't write a format `clip.formats` names.
     """
     from merrow.clip import encode, publish, vhs
 
     binary = vhs.ensure(settings)
+    ttyd = vhs.ttyd_path()
     ffmpeg = encode.ffmpeg_path(settings)
     encode.check(ffmpeg, settings, publish.formats(settings))
     lacking = encode.missing(ffmpeg, settings, list(encode.FORMATS))
     return {
         "vhs": str(binary),
         "version": settings.get("clip")["vhs"]["version"],
+        "ttyd": ttyd,
         "ffmpeg": ffmpeg,
         "formats": {name: name not in lacking for name in encode.FORMATS},
     }
