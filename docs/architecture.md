@@ -63,14 +63,12 @@ flowchart TB
   docs("<b>Docs pages</b>")
   subgraph merrow["merrow"]
     direction LR
-    sources("<b>Sources</b><br/><span>fetch and pin</span>")
-    packs("<b>Icon packs</b><br/><span>converters</span>")
+    packs("<b>Icon packs</b><br/><span>fetched, pinned, converted</span>")
     config("<b>Config cascade</b><br/><span>objects and profiles</span>")
     writer("<b>Writer</b><br/><span>graph to Mermaid</span>")
     render("<b>Render</b><br/><span>SVG in a browser page</span>")
     lint("<b>Lint</b><br/><span>the standard's checks</span>")
   end
-  sources --> packs
   packs --> writer
   config --> writer
   writer --> render
@@ -79,7 +77,7 @@ flowchart TB
   refs -->|"layers"| merrow
   authors -->|"diagram files"| merrow
   merrow -->|"SVG"| docs
-  class publishers,refs,authors,sources,packs,config,writer,render,lint,docs part
+  class publishers,refs,authors,packs,config,writer,render,lint,docs part
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
   classDef xform fill:#FFFFFF,stroke:#7B4FB0,stroke-width:3px,color:#0F172A
   classDef load fill:#FFFFFF,stroke:#0072B2,stroke-width:3px,color:#0F172A
@@ -102,8 +100,7 @@ Each box in Figure 1, where its code lives and what it decides.
 
 | Part | Code | What it decides |
 |---|---|---|
-| Sources | `src/merrow/sources/`, `src/merrow/sources.yaml`, `src/merrow/sources.lock.yaml` | Which publisher download, pinned by version and checksum, and when a release is out |
-| Icon packs | `src/merrow/convert/`, `src/merrow/naming.py` | Each publisher file's icon key and title. The artwork is never changed |
+| Icon packs | `src/merrow/sources/`, `src/merrow/sources.yaml`, `src/merrow/sources.lock.yaml`, `src/merrow/convert/`, `src/merrow/naming.py` | The publisher download, pinned by version and checksum, and each file's icon key and title, never its artwork |
 | Config cascade | `src/merrow/config.py`, `src/merrow/profile.py`, `src/merrow/destination.py`, `src/merrow/objects.py` | merrow's defaults, then each reference repo, then `settings.yaml` and `MERROW_*` |
 | Writer | `src/merrow/write.py`, `src/merrow/compose.py`, `src/merrow/spec.py`, `src/merrow/patterns.py` | Node labels, classes, groups, rows, stacked boundaries and long chains in stages |
 | Render | `src/merrow/render.py`, `src/merrow/post.py`, `src/merrow/bundle.py`, `src/merrow/browser.py` | Mermaid drawn by playwright in light and dark, then group icons placed |
