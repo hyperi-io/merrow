@@ -270,6 +270,26 @@ def test_a_theme_is_the_configs_json_else_a_vhs_built_in(
         (terminal(look={"width": 0}), "look.width"),
         ({"kind": "web", "steps": [{"wait": 1}]}, "url: Field required"),
         ({"kind": "web", "url": "p.html", "steps": [{"click": "x", "zap": 1}]}, "zap"),
+        (
+            {
+                "kind": "web",
+                "url": "p.html",
+                "steps": [{"fill": {"label": "Password", "env": "no-dash"}}],
+            },
+            "steps.0.fill.env",
+        ),
+        (
+            {
+                "kind": "web",
+                "url": "p.html",
+                "steps": [{"choose": {"label": "Severity"}}],
+            },
+            "steps.0.choose.option",
+        ),
+        (
+            {"kind": "web", "url": "p.html", "setup": [{"zap": 1}], "steps": [{}]},
+            "setup.0.zap",
+        ),
     ],
 )
 def test_a_clip_file_with_a_wrong_field_is_refused(tmp_path, body, said):
@@ -651,6 +671,84 @@ def test_a_web_clip_whose_anchor_isnt_on_the_page_says_so(tmp_path, tools):
     )
     result = render([str(path), "--out", str(tmp_path / "o")])
     assert "Nowhere" in str(result.exception)
+
+
+CONSOLE = """<!doctype html><title>console</title>
+<label for="s">Severity</label><input id="s" readonly onclick="m.hidden = false">
+<div id="m" hidden>
+  <div title="Low" onclick="s.value = 'Low'; m.hidden = true">Low</div>
+  <div title="High" onclick="s.value = 'High'; m.hidden = true">High</div>
+</div>
+<div class="ace_content" contenteditable="true" id="e"></div>
+<label for="p">Password</label><input id="p" type="password">
+"""
+
+
+@pytest.fixture
+def page(tmp_path, settings):
+    from playwright.sync_api import sync_playwright
+
+    from merrow import browser
+
+    (tmp_path / "console.html").write_text(CONSOLE, encoding="utf-8")
+    (tmp_path / "next.html").write_text("<p>next</p>", encoding="utf-8")
+    with sync_playwright() as driver:
+        shown, _ = browser.launch(driver, settings)
+        try:
+            opened = shown.new_page()
+            opened.goto((tmp_path / "console.html").as_uri())
+            yield opened
+        finally:
+            shown.close()
+
+
+USE = {"typing_ms": 0, "step_ms": 0}
+
+
+def test_a_web_step_picks_an_option_types_code_and_fills_from_the_environment(
+    page, monkeypatch
+):
+    monkeypatch.setenv("CLIP_SECRET", "s3cret")
+    url = page.url
+    for step in [
+        {"choose": {"label": "Severity", "option": "High"}},
+        {"code": {"editor": ".ace_content", "text": "SELECT 1"}},
+        {"fill": {"label": "Password", "env": "CLIP_SECRET"}},
+    ]:
+        web._step(page, model.WebStep.model_validate(step), USE, url)
+    assert page.input_value("#s") == "High"
+    assert page.text_content("#e") == "SELECT 1"
+    assert page.input_value("#p") == "s3cret"
+    web._step(page, model.WebStep(goto="next.html"), USE, url)
+    assert page.url.endswith("/next.html")
+
+
+def test_a_fill_whose_variable_is_unset_names_the_variable(page, monkeypatch):
+    monkeypatch.delenv("CLIP_SECRET", raising=False)
+    step = model.WebStep.model_validate(
+        {"fill": {"label": "Password", "env": "CLIP_SECRET"}}
+    )
+    with pytest.raises(ClipError, match="fill 'Password': CLIP_SECRET is not set"):
+        web._step(page, step, USE, page.url)
+    assert page.input_value("#p") == ""
+
+
+def test_setup_runs_before_the_clip_starts_so_the_clip_trims_it(tmp_path, settings):
+    (tmp_path / "page.html").write_text(PAGE, encoding="utf-8")
+    clip = model.parse(
+        {
+            "kind": "web",
+            "url": "page.html",
+            "hold_ms": 0,
+            "setup": [{"type": {"label": "Name", "text": "ana"}, "wait": 600}],
+            "steps": [{"press": "Save", "wait": 10}],
+        },
+        "clip",
+    )
+    assert isinstance(clip, model.Web)
+    done = web.record(clip, tmp_path, tmp_path, settings)
+    assert done.start >= 0.6
+    assert done.video.exists()
 
 
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect width="40" height="20" fill="#2DED88"/></svg>'

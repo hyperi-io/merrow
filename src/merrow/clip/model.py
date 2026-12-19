@@ -161,20 +161,66 @@ class TypeInto(_Strict):
     delay_ms: int | None = Field(None, ge=0)
 
 
+class Choose(_Strict):
+    """An option picked from the dropdown with a label, such as an antd Select.
+
+    Attributes:
+        label: The dropdown's label.
+        option: The option's title, as the dropdown shows it.
+    """
+
+    label: str
+    option: str
+
+
+class Code(_Strict):
+    """Text typed into a code editor that has no label, such as Ace.
+
+    Attributes:
+        editor: A CSS selector for the editor's text area.
+        text: What is typed.
+        delay_ms: Milliseconds between characters, over the config's `clip.web`.
+    """
+
+    editor: str
+    text: str
+    delay_ms: int | None = Field(None, ge=0)
+
+
+class Fill(_Strict):
+    """A field filled at once from an environment variable, never printed.
+
+    Attributes:
+        label: The field's label.
+        env: The variable holding the value.
+    """
+
+    label: str
+    env: str = Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
 class WebStep(_Strict):
     """One action on the page, then a pause.
 
     Attributes:
+        goto: Open this page, a URL or a path against the clip's `url`.
         click: Click the first element whose text is exactly this.
         tap: Click the first element whose text contains this.
         type: Click a field by label and type into it.
+        fill: Fill a field by label from an environment variable.
+        choose: Open a dropdown by label and pick an option.
+        code: Click a code editor and type into it.
         press: Click the button with this name.
         wait: Milliseconds to pause after, over the config's `clip.web.step_ms`.
     """
 
+    goto: str = ""
     click: str = ""
     tap: str = ""
     type: TypeInto | None = None
+    fill: Fill | None = None
+    choose: Choose | None = None
+    code: Code | None = None
     press: str = ""
     wait: int | None = Field(None, ge=0)
 
@@ -206,6 +252,8 @@ class Web(_Clip):
         url: The page. A path without a scheme is a file beside the clip file.
         width: Window width in px, over the config's `clip.web`.
         height: Window height in px.
+        setup: Actions before the clip starts, such as signing in, which the
+            clip trims off.
         steps: The actions, in order.
         hold_ms: Milliseconds the last frame holds, over the config's.
         crop: The part of the window kept. Unset keeps all of it.
@@ -215,6 +263,7 @@ class Web(_Clip):
     url: str
     width: int | None = Field(None, gt=0)
     height: int | None = Field(None, gt=0)
+    setup: list[WebStep] = Field(default_factory=list)
     steps: list[WebStep] = Field(min_length=1)
     hold_ms: int | None = Field(None, ge=0)
     crop: Crop | None = None

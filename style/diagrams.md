@@ -492,6 +492,7 @@ merrow diagram lint docs/page.md
 - Sequence, state, ER and class diagrams get the source pass and the size checks. Their lines are not measured.
 - `merrow graph render` writes a light and a dark SVG of each diagram to look at. `--no-render` runs the source pass alone, on a host with no Chrome.
 - Each finding opens with its id in brackets, such as `[skip-arrow]`. A profile drops a finding for its diagrams by listing the id under `lint.waive`, and prints it as `warn` without failing the diagram by listing it under `lint.warn`. The house profile warns on A1 to A5. A finding on the page, such as `[figure-numbers]`, belongs to no profile, so no profile waives it or warns on it.
+- One diagram keeps a finding it means to have with a line inside its fence: `%% merrow: accept landscape -- a tier list reads top down`. Lint prints the finding as `accept` with the reason and doesn't fail or warn on it. A marker with no reason, an id lint doesn't have, or an id the render no longer finds is a finding itself.
 - Each verdict line gives a diagram's size and counts, and the last line names the Mermaid release they were laid out with. Layout differs between Mermaid releases, so merrow pins the release in its npm lock file.
 - It does not see contrast, or whether a node exists in the code. It sees lines that run on top of each other only when they read as an arrow the diagram doesn't have (A6). Those stay with the reviewer.
 

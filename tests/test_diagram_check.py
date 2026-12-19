@@ -965,6 +965,86 @@ def test_a_profile_waives_a_finding_by_its_id_whatever_its_text_says():
         findings.finding("skip-arow", "a misspelt id never prints")
 
 
+LANDSCAPE = "[landscape] R2 not landscape: width is 1.17 x height, minimum 1.3"
+NODES = "[nodes] R3 13 nodes, limit 12"
+
+
+@pytest.mark.parametrize(
+    ("marker", "rendered", "left", "kept"),
+    [
+        (
+            "%% merrow: accept landscape -- a tier list reads top down",
+            True,
+            [NODES],
+            [f"{LANDSCAPE} (accepted: a tier list reads top down)"],
+        ),
+        (
+            "  %%merrow:accept landscape, nodes -- the page explains both",
+            True,
+            [],
+            [
+                f"{LANDSCAPE} (accepted: the page explains both)",
+                f"{NODES} (accepted: the page explains both)",
+            ],
+        ),
+        (
+            "%% merrow: accept landscape",
+            True,
+            ["[accept] `%% merrow: accept landscape` is not ", LANDSCAPE, NODES],
+            [],
+        ),
+        (
+            "%% merrow: accept -- no id",
+            True,
+            ["[accept] `%% merrow: accept -- no id` is not ", LANDSCAPE, NODES],
+            [],
+        ),
+        (
+            "%% merrow: accept landscap -- misspelt",
+            True,
+            ["[accept] `landscap` is no finding", LANDSCAPE, NODES],
+            [],
+        ),
+        (
+            "%% merrow: accept figure-numbers -- a page finding",
+            True,
+            ["[accept] `figure-numbers` is no finding", LANDSCAPE, NODES],
+            [],
+        ),
+        (
+            "%% merrow: accept crossing -- fixed since",
+            True,
+            [LANDSCAPE, NODES, "[accept] `crossing` matches no finding"],
+            [],
+        ),
+        (
+            "%% merrow: accept crossing -- unmeasured without a render",
+            False,
+            [LANDSCAPE, NODES],
+            [],
+        ),
+        ("%% another comment", True, [LANDSCAPE, NODES], []),
+    ],
+    ids=[
+        "accepts_named_id",
+        "accepts_a_list",
+        "no_reason",
+        "no_id",
+        "unknown_id",
+        "page_id",
+        "stale_once_rendered",
+        "stale_unknown_unrendered",
+        "not_a_marker",
+    ],
+)
+def test_a_diagram_accepts_a_finding_with_a_reason(marker, rendered, left, kept):
+    source = f"flowchart LR\n{marker}\n  a --> b"
+    got_left, got_kept = findings.accepted(source, [LANDSCAPE, NODES], rendered)
+    assert len(got_left) == len(left)
+    assert all(got.startswith(want) for got, want in zip(got_left, left, strict=True))
+    assert got_kept == kept
+
+
 WIDE = MEASURED | {"width": 2000, "height": 900, "nodes": 20, "edges": 19}
 
 
