@@ -8,6 +8,7 @@ from typing import Any
 from merrow.chart import build, data, lint, model, theme
 from merrow.chart.draw import drawing
 from merrow.destination import Destination
+from merrow.render import png_names
 
 DATA_SUFFIXES = (".tsv",)
 
@@ -97,18 +98,15 @@ def render(
                     target_svg.write_text(svg, encoding="utf-8", newline="\n")
                     report["svg"] = str(target_svg)
                     pngs = []
-                    for each in options.get("png_scales", [2]) if shoot else []:
-                        suffix = (
-                            ""
-                            if len(options.get("png_scales", [2])) == 1
-                            else f"@{each}x"
-                        )
-                        path = out_dir / f"{drawn.name}-{name}{suffix}.png"
+                    scales = options.get("png_scales", [2]) if shoot else []
+                    stem = f"{drawn.name}-{name}"
+                    for each, file_name in png_names(stem, scales):
+                        path = out_dir / file_name
                         drawer.png(
                             svg,
                             path,
                             shown.values["canvas"],
-                            float(each),
+                            each,
                             options.get("frame"),
                         )
                         pngs.append(str(path))

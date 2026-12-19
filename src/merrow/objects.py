@@ -25,6 +25,7 @@ class L1Object:
         icon: An Iconify key, `prefix:name`, for profiles that draw icons.
         shape: A profile shape such as `cylinder`. None takes the profile's default.
         group_style: A profile group style such as `region`, for a group object.
+        logo: An icon key, `prefix:name`, drawn inside the node's box beside its label.
     """
 
     id: str
@@ -34,6 +35,7 @@ class L1Object:
     icon: str | None = None
     shape: str | None = None
     group_style: str | None = None
+    logo: str | None = None
 
 
 @functools.cache
@@ -95,6 +97,7 @@ def entry(object_id: str, fields: Mapping[str, Any]) -> L1Object:
         fields.get("icon"),
         fields.get("shape"),
         fields.get("group_style"),
+        fields.get("logo"),
     )
 
 

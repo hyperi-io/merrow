@@ -6,11 +6,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from merrow import profile
+from merrow.colour import MARK_FLOOR, TEXT_FLOOR, contrast
 from merrow.lint import findings
 
-# Text meets this contrast on the canvas, and marks the next.
-TEXT_FLOOR = 4.5
-MARK_FLOOR = 3.0
 _TEXT = ("ink", "muted", "loss", *(f"category-text.{n}" for n in range(1, 5)))
 _MARKS = ("parity", "loss", *(f"category.{n}" for n in range(1, 5)))
 # Sizes that scale with a destination, as the JS names them, from `chart.size.*`
@@ -47,39 +45,6 @@ _COLOURS = {
     "warm-high": "warm.high",
     "on-warm": "warm.on-high",
 }
-
-
-def luminance(colour: str) -> float:
-    """Return a `#RRGGBB` colour's WCAG 2.x relative luminance."""
-    channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    linear = [
-        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
-    ]
-    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-
-def contrast(one: str, other: str) -> float:
-    """Return the WCAG 2.x contrast ratio of two `#RRGGBB` colours."""
-    high, low = sorted((luminance(one), luminance(other)), reverse=True)
-    return (high + 0.05) / (low + 0.05)
-
-
-def mix(stops: list[tuple[float, str]], value: float) -> str:
-    """Return the colour at `value` on a scale of stops, mixed in sRGB and clamped at the ends."""
-    if value <= stops[0][0]:
-        return stops[0][1]
-    for (low, below), (high, above) in zip(stops, stops[1:], strict=False):
-        if value <= high:
-            share = (value - low) / (high - low) if high > low else 1.0
-            parts = [
-                round(
-                    int(below[i : i + 2], 16) * (1 - share)
-                    + int(above[i : i + 2], 16) * share
-                )
-                for i in (1, 3, 5)
-            ]
-            return "#" + "".join(f"{p:02X}" for p in parts)
-    return stops[-1][1]
 
 
 def _px(text: str) -> float:

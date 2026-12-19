@@ -17,6 +17,7 @@ from merrow.fence import fences
 from merrow.graph import Node
 from merrow.lint.diagram_check import diagram_type, split_front
 from merrow.objects import L1Object
+from merrow.paint import Paint
 from merrow.profile import Profile, load, owner
 from merrow.render import is_markdown
 from merrow.write import misfits, profile_label
@@ -216,13 +217,26 @@ class Looks:
         Raises:
             ValueError: The diagram can't take its profile, as `apply` says.
         """
-        if not managed(source, self.by_ref):
+        profiles = self._profiles(source)
+        if profiles is None:
             return dict.fromkeys(self.pages, source)
+        return {
+            theme: apply(source, shown, self.by_ref)
+            for theme, shown in profiles.items()
+        }
+
+    def paints(self, source: str) -> dict[str, Paint]:
+        """Return the paint each theme's profile gives a managed diagram, none for one drawn as written."""
+        profiles = self._profiles(source) or {}
+        return {theme: shown.paint for theme, shown in profiles.items() if shown.paint}
+
+    def _profiles(self, source: str) -> dict[str, Profile] | None:
+        """Return the profile each theme draws a managed diagram in, None for one drawn as written."""
+        if not managed(source, self.by_ref):
+            return None
         front = split_front(source)[0]
         name = owner(self.settings, front, self.default, self._owners).name
-        drawn = {}
         for theme in self.pages:
             if (name, theme) not in self._loaded:
                 self._loaded[name, theme] = load(self.settings, name, theme, self.pages)
-            drawn[theme] = apply(source, self._loaded[name, theme], self.by_ref)
-        return drawn
+        return {theme: self._loaded[name, theme] for theme in self.pages}

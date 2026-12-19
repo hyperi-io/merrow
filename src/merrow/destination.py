@@ -1,5 +1,6 @@
 """Destinations: where a diagram is published, and the page it has there."""
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -10,6 +11,32 @@ from merrow.profile import ProfileError, extended, fill
 _LIMITS = ("column", "max_width", "max_height")
 # What a renderer draws from a fence: every diagram, all but icon nodes, or nothing.
 _MERMAID = ("all", "no-icons", "none")
+# How a profile's dots move: in the SVG's own CSS, by the page's script, or not at all.
+_MOTION = ("css", "hook", "none")
+# An id prefix starts a valid CSS identifier, so `#<root>` selectors hold.
+_PREFIX = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+_INLINE = {
+    "font": ("embed", "none"),
+    "background": ("theme", "transparent"),
+    "responsive": (True, False),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Inline:
+    """How an SVG is written for a page that puts it inline, in its own markup.
+
+    Attributes:
+        font: Whether the SVG embeds the glyphs it draws, under a family of its own.
+        background: Whether the SVG keeps its theme's background.
+        responsive: Whether the SVG scales to its container, up to its drawn width.
+        max_bytes: The most bytes one SVG may take, 0 for no limit.
+    """
+
+    font: bool = False
+    background: bool = True
+    responsive: bool = False
+    max_bytes: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +55,15 @@ class Destination:
             `render.mermaid_config`, so lint lays a fence out as readers see it.
         chart: How a chart is drawn here: `scale`, `png`, `png_scales`,
             `frame` and `max_rows`.
+        id_prefix: What each diagram's SVG id starts with.
+        inline: How an SVG is written for a page that puts it inline, None
+            for a page that links it as a file.
+        motion: How a profile's dots move here: `css` in the SVG, `hook`
+            marks each arrow for the page's own script, or `none`.
+        png: Whether a diagram gets a PNG beside each SVG.
+        png_scales: The scale of each PNG, 2 for twice the SVG's size.
+        direction: `LR` or `TB`, over a diagram file's own, such as a narrow
+            column that draws every diagram down the page. None keeps the file's.
     """
 
     name: str
@@ -37,6 +73,12 @@ class Destination:
     link: str
     fence_config: Mapping[str, Any] = field(default_factory=dict)
     chart: Mapping[str, Any] = field(default_factory=dict)
+    id_prefix: str = "d-"
+    inline: Inline | None = None
+    motion: str = "none"
+    png: bool = False
+    png_scales: tuple[float, ...] = (2.0,)
+    direction: str | None = None
 
     def images(self, icons: bool) -> bool:
         """Return whether a diagram is published here as images, not a fence.
@@ -126,6 +168,35 @@ def load(settings: Any, name: str | None = None) -> Destination:
                 "doesn't define"
             )
         themes[str(theme)] = {**pages[theme], **(changed.get(theme) or {})}
+    prefix = str(entry.get("id_prefix", "d-"))
+    if not _PREFIX.fullmatch(prefix):
+        raise ProfileError(
+            f"destination {name} has id_prefix {prefix!r}: a letter, then "
+            "letters, digits, '_' or '-'"
+        )
+    motion = str(entry.get("motion", "none"))
+    if motion not in _MOTION:
+        raise ProfileError(
+            f"destination {name} has motion {motion}: one of {', '.join(_MOTION)}"
+        )
+    png = entry.get("png", False)
+    scales = entry.get("png_scales", [2])
+    if not isinstance(png, bool):
+        raise ProfileError(f"destination {name} has png {png!r}: true or false")
+    if not (
+        isinstance(scales, list)
+        and scales
+        and all(
+            isinstance(each, int | float) and not isinstance(each, bool) and each > 0
+            for each in scales
+        )
+    ):
+        raise ProfileError(
+            f"destination {name} has png_scales {scales!r}: a list of numbers above 0"
+        )
+    direction = entry.get("direction")
+    if direction not in (None, "LR", "TB"):
+        raise ProfileError(f"destination {name} has direction {direction!r}: LR or TB")
     return Destination(
         name,
         {key: int(limits[key]) for key in _LIMITS},
@@ -134,4 +205,46 @@ def load(settings: Any, name: str | None = None) -> Destination:
         str(images.get("link") or ""),
         dict(entry.get("fence_config") or {}),
         dict(entry.get("chart") or {}),
+        prefix,
+        _inline(name, entry.get("inline")),
+        motion,
+        png,
+        tuple(float(each) for each in scales),
+        direction,
+    )
+
+
+def _inline(name: str, given: Any) -> Inline | None:
+    """Return a destination's `inline` entry, None where it has none.
+
+    Raises:
+        ProfileError: The entry isn't a mapping, has a key or value it doesn't
+            take, or `max_bytes` isn't a whole number.
+    """
+    if given is None:
+        return None
+    if not isinstance(given, Mapping):
+        raise ProfileError(f"destination {name} has inline {given!r}: a mapping")
+    for key, value in given.items():
+        if key == "max_bytes":
+            if not str(value).isdigit():
+                raise ProfileError(
+                    f"destination {name} has inline.max_bytes {value!r}: "
+                    "a whole number of bytes, 0 for no limit"
+                )
+        elif key not in _INLINE:
+            raise ProfileError(
+                f"destination {name} sets inline.{key}: inline takes "
+                f"{', '.join([*_INLINE, 'max_bytes'])}"
+            )
+        elif value not in _INLINE[key]:
+            raise ProfileError(
+                f"destination {name} has inline.{key} {value!r}: one of "
+                f"{', '.join(str(each).lower() for each in _INLINE[key])}"
+            )
+    return Inline(
+        font=given.get("font") == "embed",
+        background=given.get("background", "theme") == "theme",
+        responsive=bool(given.get("responsive", False)),
+        max_bytes=int(given.get("max_bytes", 0)),
     )

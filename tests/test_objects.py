@@ -143,6 +143,35 @@ def test_a_shape_outside_the_profile_is_refused(monkeypatch, tmp_path):
         written(settings, Graph([Node("x", object="demo.x")]))
 
 
+def test_a_logo_object_joins_the_logo_class_and_is_marked(monkeypatch, tmp_path):
+    settings = settings_with(
+        monkeypatch,
+        tmp_path,
+        "objects:\n  demo.engine: {class: xform, label: Engine, logo: 'demo:engine'}\n"
+        "profiles:\n  logos:\n    extends: house\n"
+        "    classes:\n      logo: {stroke: '{color.role.xform}'}\n",
+    )
+    graph = Graph([Node("engine", object="demo.engine"), Node("db", "Store")])
+    plain, problems = written(settings, graph)
+    assert problems == [], "house has no logo class, so it draws the node plain"
+    assert write.NODE_LOGO not in plain and " logo\n" not in plain
+    logos = profile.load(settings, "logos")
+    source = write.diagram(graph, logos, objects.library(settings), TITLE, DESCRIPTION)
+    assert f"  {write.NODE_LOGO} engine demo:engine\n" in source
+    classed = [
+        line.split()
+        for line in source.splitlines()
+        if line.strip().startswith("class ")
+    ]
+    assert ["class", "engine", "xform"] in classed and [
+        "class",
+        "engine",
+        "logo",
+    ] in classed
+    block = dc.Block("demo.mmd", source, None, None)
+    assert dc.source_problems(block, frozenset(), logos) == []
+
+
 @pytest.mark.parametrize(
     ("shape", "drawn"),
     [("diamond", 'x{"<b>X</b>"}'), ("subroutine", 'x[["<b>X</b>"]]')],

@@ -4,7 +4,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from merrow.chart.build import Drawn
-from merrow.chart.theme import TEXT_FLOOR, Theme, contrast
+from merrow.chart.theme import Theme
+from merrow.colour import TEXT_FLOOR, contrast
 from merrow.lint.findings import finding
 
 type Box = Mapping[str, Any]

@@ -281,7 +281,8 @@ def diagram_render(
     """
     _needs("render", "diagram render")
     settings = config.load()
-    pages = destination.load(settings, where or None).themes
+    target = destination.load(settings, where or None)
+    pages = target.themes
     found = [(path, item) for path in files for item in render.diagrams(path)]
     _one_name_each([(path, item.name) for path, item in found])
     packs.ensure_for(
@@ -295,8 +296,9 @@ def diagram_render(
             themed = looks.themed(item.source)
         except ValueError as error:
             raise BadParameter(f"{path} ({item.name}): {error}") from error
-        items.append(render.Diagram(item.name, item.source, themed))
-    for written in render.render(items, out_dir, settings, None, pages):
+        paints = looks.paints(item.source)
+        items.append(render.Diagram(item.name, item.source, themed, paints))
+    for written in render.render(items, out_dir, settings, None, target):
         print(json.dumps(written))
 
 
@@ -311,12 +313,14 @@ def _written(
     library: Mapping[str, objects.L1Object],
     theme: str | None = None,
     pages: Mapping[str, Mapping[str, Any]] | None = None,
+    direction: str | None = None,
 ) -> tuple[str, profile.Profile]:
     """Return a diagram file as Mermaid and the profile it's drawn in.
 
     The profile is `name`, else the file's own, else the configured one, and
     `loaded` caches each by name and theme. `library` is the object library,
-    which the file's own objects add to. `pages` is a destination's themes.
+    which the file's own objects add to. `pages` is a destination's themes,
+    and `direction` a destination's, over the file's own.
 
     Raises:
         ValueError: The file isn't YAML or JSON, or its graph or objects can't be drawn.
@@ -344,7 +348,7 @@ def _written(
         {**library, **own},
         found.title,
         found.description,
-        found.direction,
+        direction or found.direction,
     )
     return source, shown
 
@@ -478,20 +482,26 @@ def graph_render(
     blocks: list[dict[str, str]] = []
     for path in files:
         try:
+            turn = target.direction
             sources: dict[str | None, str] = {
-                None: _written(path, settings, name, loaded, library)[0]
+                None: _written(path, settings, name, loaded, library, None, None, turn)[
+                    0
+                ]
             }
+            paints = {}
             for theme in themes:
-                sources[theme] = _written(
-                    path, settings, name, loaded, library, theme, pages
-                )[0]
+                sources[theme], shown = _written(
+                    path, settings, name, loaded, library, theme, pages, turn
+                )
+                if shown.paint:
+                    paints[theme] = shown.paint
         except ValueError as error:
             raise BadParameter(f"{path}: {error}") from error
         (out_dir / f"{path.stem}.mmd").write_text(
             sources[None], encoding="utf-8", newline="\n"
         )
         themed = {theme: sources[theme] for theme in themes}
-        items.append(render.Diagram(path.stem, sources[None], themed))
+        items.append(render.Diagram(path.stem, sources[None], themed, paints))
         if page:
             has_icon = any(found.search(sources[None]) for found in icon_refs)
             blocks.append(
@@ -500,7 +510,7 @@ def graph_render(
                     "page": target.page_block(path.stem, sources[None], has_icon),
                 }
             )
-    for written in render.render(items, out_dir, settings, None, pages):
+    for written in render.render(items, out_dir, settings, None, target):
         print(json.dumps(written))
     for block in blocks:
         print(json.dumps(block))

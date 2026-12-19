@@ -6,9 +6,10 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from merrow import config, iconpack
+from merrow import config, iconpack, paint
 from merrow.lint import findings
 from merrow.packs import ensure as ensure_pack
+from merrow.paint import Paint
 
 # A DTCG alias: a dotted token path in braces. A CSS rule's braces never hold one.
 _ALIAS = re.compile(r"\{([A-Za-z][\w-]*(?:\.[\w-]+)+)\}")
@@ -57,6 +58,7 @@ class Profile:
         older_fronts: Earlier frontmatter by family, which lint still passes
             and apply replaces.
         limits_set: The limits the profile sets itself, which a finding names.
+        paint: Gradient fills and a glow for its classes, from its `paint` entry.
     """
 
     name: str
@@ -84,6 +86,7 @@ class Profile:
     warn: frozenset[str] = frozenset()
     older_fronts: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     limits_set: frozenset[str] = frozenset()
+    paint: Paint | None = None
 
     def takes(self, front: str | None) -> bool:
         """Return whether `front` is one of this profile's frontmatters, current or older."""
@@ -509,6 +512,7 @@ def load(
     )
     fills = frozenset(fill for _, fill in facts.values())
     fronts = {family: _expand(text, scope) for family, text in entry["front"].items()}
+    painted = _paint(name, entry, scope)
     return Profile(
         name,
         fronts,
@@ -540,7 +544,29 @@ def load(
         warn=_finding_ids(name, entry["lint"], "warn"),
         older_fronts=_older(fronts, entry),
         limits_set=frozenset(entry.get("limits") or ()),
+        paint=painted,
     )
+
+
+def _paint(
+    name: str, entry: Mapping[str, Any], scope: Mapping[str, str]
+) -> Paint | None:
+    """Return the profile's paint, or None without a `paint` entry.
+
+    Raises:
+        ProfileError: The entry is wrong, or its text falls under the contrast floor on a fill.
+    """
+    if not entry.get("paint"):
+        return None
+    try:
+        painted = paint.from_entry(
+            entry["paint"], lambda text: resolve(text, scope), list(entry["classes"])
+        )
+    except paint.PaintError as error:
+        raise ProfileError(f"profile {name}: {error}") from None
+    if problems := painted.problems():
+        raise ProfileError(f"profile {name}: " + "; ".join(problems))
+    return painted
 
 
 def owner(

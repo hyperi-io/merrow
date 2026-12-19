@@ -1010,6 +1010,45 @@ def test_a_limit_is_the_destinations_or_the_profiles_and_says_which(
 
 
 @pytest.mark.parametrize(
+    ("inline", "drawn", "said"),
+    [
+        (None, 500_000, []),
+        (destination.Inline(max_bytes=0), 500_000, []),
+        (destination.Inline(max_bytes=150_000), 150_000, []),
+        (
+            destination.Inline(max_bytes=150_000),
+            150_001,
+            [
+                "[bytes] 150001 bytes as page takes it inline, limit 150000 (inline.max_bytes)"
+            ],
+        ),
+    ],
+    ids=["linked_file", "no_cap", "at_the_cap", "past_the_cap"],
+)
+def test_an_inline_svg_past_its_destinations_bytes_fails(inline, drawn, said):
+    where = dataclasses.replace(PAGE, inline=inline)
+    assert dc.layout_problems(MEASURED | {"bytes": drawn}, where, PROFILE) == said
+
+
+@pytest.mark.parametrize(
+    ("moving", "said"),
+    [
+        (0, []),
+        (
+            2,
+            [
+                "[motion] 2 dots still move under reduced motion or leave their arrow's path"
+            ],
+        ),
+    ],
+    ids=["still", "moving"],
+)
+def test_a_dot_moving_under_reduced_motion_fails(moving, said):
+    where = dataclasses.replace(PAGE, motion="css")
+    assert dc.layout_problems(MEASURED | {"moving": moving}, where, PROFILE) == said
+
+
+@pytest.mark.parametrize(
     ("source", "code", "verdict"),
     [
         (GOOD, 0, "ok    docs/flow.mmd"),
