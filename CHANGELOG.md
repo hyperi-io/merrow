@@ -3,6 +3,13 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.18](https://github.com/hyperi-io/merrow/compare/v0.1.17...v0.1.18) (2026-12-19)
+
+### Bug Fixes
+
+* **docs:** name the user settings file in the README's layers ([0d39ab6](https://github.com/hyperi-io/merrow/commit/0d39ab69e1f416b2df2826b232f328451e246ad4))
+* **lint:** flag arrows ending on invisible groups ([801cdac](https://github.com/hyperi-io/merrow/commit/801cdac60b325b476f189ae3a448a78b8084a87f))
+
 ## [0.1.17](https://github.com/hyperi-io/merrow/compare/v0.1.16...v0.1.17) (2026-12-19)
 
 ### Bug Fixes
