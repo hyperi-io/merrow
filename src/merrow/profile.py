@@ -36,7 +36,7 @@ class Profile:
         shapes: Each shape's opening and closing brackets.
         default_shape: The shape of a node whose object names none.
         default_class: The class of a node with no object.
-        max_ranks: The longest chain drawn left to right before pattern B.
+        max_ranks: The longest chain drawn left to right before pattern B, 0 for never.
         stage_title: A pattern B stage's title, `{n}` its number.
         limits: Every `lint.limits` entry, the profile's own `limits` over
             them. The page's limits are the destination's.
@@ -404,11 +404,11 @@ def _check_layout(name: str, entry: Mapping[str, Any]) -> None:
     """Check the layout numbers are usable and `default_class` is one of `classes`.
 
     Raises:
-        ProfileError: `max_ranks` is under 1, `stack_after` under 0, or the default class is unknown.
+        ProfileError: `max_ranks` or `stack_after` is negative, or the default class is unknown.
     """
     layout = entry["layout"]
-    if int(layout["max_ranks"]) < 1:
-        raise ProfileError(f"profile {name}: layout.max_ranks must be 1 or more")
+    if int(layout["max_ranks"]) < 0:
+        raise ProfileError(f"profile {name}: layout.max_ranks can't be negative")
     if int(layout.get("stack_after", 0)) < 0:
         raise ProfileError(f"profile {name}: layout.stack_after can't be negative")
     if str(entry["default_class"]) not in entry["classes"]:

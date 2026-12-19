@@ -41,6 +41,24 @@ def test_writer_nests_groups_quotes_labels_and_keeps_optional_paths_dotted():
 
 
 @pytest.mark.parametrize(
+    ("optional", "directed", "link"),
+    [
+        (False, True, "a --> b"),
+        (False, False, "a --- b"),
+        (True, True, "a -.-> b"),
+        (True, False, "a -.- b"),
+    ],
+    ids=["solid_arrow", "solid_line", "dotted_arrow", "dotted_line"],
+)
+def test_each_link_is_the_one_mermaid_parses(optional, directed, link):
+    graph = Graph(
+        nodes=[Node("a", "A"), Node("b", "B")],
+        edges=[Edge("a", "b", optional=optional, directed=directed)],
+    )
+    assert f"  {link}\n" in write.flowchart(graph, "LR")
+
+
+@pytest.mark.parametrize(
     ("graph", "message"),
     [
         (

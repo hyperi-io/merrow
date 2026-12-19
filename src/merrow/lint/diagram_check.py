@@ -745,7 +745,8 @@ def layout_problems(
             finding(
                 "columns",
                 f"R3 {columns} columns, limit {limits['columns']:g}"
-                + _set_by(profile, "columns"),
+                + _set_by(profile, "columns")
+                + ": split it, or move the detail a level down",
             )
         )
     if result["groups"] > limits["subgraphs"]:

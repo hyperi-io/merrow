@@ -131,6 +131,12 @@ def test_a_long_chain_is_drawn_in_stacked_stages(settings):
     assert "    direction LR" in source
 
 
+@pytest.mark.parametrize("max_ranks", [0, 10], ids=["off", "past_the_chain"])
+def test_a_chain_stays_one_row_when_staging_is_off_or_it_fits(max_ranks):
+    layout = compose.stages(chain(9), max_ranks, "Stage {n}")
+    assert (layout.direction, layout.graph.groups) == ("LR", [])
+
+
 def test_a_stage_id_never_takes_an_id_the_graph_has():
     graph = chain(9)
     graph.nodes.append(Node("stage-1", "Stage one box"))

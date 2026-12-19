@@ -932,7 +932,7 @@ def test_a_diagram_inside_the_limits_has_no_layout_problems():
         ),
         (
             {"boxes": [{"box": [x, 0, x + 100, 60]} for x in range(0, 1200, 200)]},
-            "[columns] R3 6 columns, limit 5",
+            "[columns] R3 6 columns, limit 5: split it, or move the detail a level down",
         ),
     ],
 )
