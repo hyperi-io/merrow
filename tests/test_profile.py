@@ -466,6 +466,8 @@ def test_a_reference_repo_draws_another_publishers_icons_in_the_house_look(
         "Nodes call the API server.",
     )
     assert 'api@{ icon: "k8s:api", label: "API server", pos: "b", h: 17 }' in source
-    assert "direction LR" in source and "kubelet ~~~ kproxy" in source
+    assert "kubelet ~~~ kproxy" not in source, (
+        "a group the flow leaves whole stays a column"
+    )
     block = dc.Block("cluster.mmd", source, None, None)
     assert dc.source_problems(block, frozenset(), shown) == []
