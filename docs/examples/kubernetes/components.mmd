@@ -53,28 +53,24 @@ flowchart LR
   accTitle: L2 Services -- Kubernetes cluster
   accDescr: The API server is the hub. Every node's kubelet and kube-proxy talk to it, it stores state in etcd, and the scheduler and controller managers work through it. The cloud controller manager calls the cloud provider's API.
   cloud("<b>Cloud provider API</b>")
-  subgraph cluster["Kubernetes cluster"]
-    subgraph nodes["Nodes x2"]
+  subgraph nodes["Nodes x2"]
+    kubelet@{ icon: "k8s:kubelet", label: "kubelet", pos: "b", h: 17 }
+    kproxy@{ icon: "k8s:k-proxy", label: "kube-proxy", pos: "b", h: 17 }
+  end
+  subgraph cp["Control plane"]
+    api@{ icon: "k8s:api", label: "API server", pos: "b", h: 17 }
+    etcd@{ icon: "k8s:etcd", label: "etcd<br/>persistence store", pos: "b", h: 17 }
+    subgraph ctl["Controllers"]
       direction LR
-      kubelet@{ icon: "k8s:kubelet", label: "kubelet", pos: "b", h: 17 }
-      kproxy@{ icon: "k8s:k-proxy", label: "kube-proxy", pos: "b", h: 17 }
-    end
-    subgraph cp["Control plane"]
-      api@{ icon: "k8s:api", label: "API server", pos: "b", h: 17 }
-      etcd@{ icon: "k8s:etcd", label: "etcd<br/>persistence store", pos: "b", h: 17 }
-      subgraph ctl["Controllers"]
-        direction LR
-        sched@{ icon: "k8s:sched", label: "Scheduler", pos: "b", h: 17 }
-        cm@{ icon: "k8s:c-m", label: "Controller manager", pos: "b", h: 17 }
-        ccm@{ icon: "k8s:c-c-m", label: "Cloud controller manager", pos: "b", h: 17 }
-      end
+      sched@{ icon: "k8s:sched", label: "Scheduler", pos: "b", h: 17 }
+      cm@{ icon: "k8s:c-m", label: "Controller manager", pos: "b", h: 17 }
+      ccm@{ icon: "k8s:c-c-m", label: "Cloud controller manager", pos: "b", h: 17 }
     end
   end
   nodes --> api
   api --> etcd
   api --> ctl
   ccm -.-> cloud
-  kubelet ~~~ kproxy
   sched ~~~ cm ~~~ ccm
   class cloud part
   classDef ingest fill:#FFFFFF,stroke:#0E8A7D,stroke-width:3px,color:#0F172A
@@ -88,7 +84,6 @@ flowchart LR
   classDef error fill:#FFFFFF,stroke:#C2410C,stroke-width:3px,color:#0F172A
   classDef control fill:#FFFFFF,stroke:#334155,stroke-width:3px,color:#0F172A
   classDef part fill:#FFFFFF,stroke:#94A3B8,stroke-width:1.5px,color:#0F172A
-  style cluster fill:none,stroke:#0072B2,stroke-width:1.5px,stroke-dasharray:6 4
   style nodes fill:none,stroke:#0072B2,stroke-width:1.5px,stroke-dasharray:6 4
   style cp fill:none,stroke:#0072B2,stroke-width:1.5px,stroke-dasharray:6 4
   style ctl fill:none,stroke:#0072B2,stroke-width:1.5px,stroke-dasharray:6 4

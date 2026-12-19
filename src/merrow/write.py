@@ -141,15 +141,22 @@ def rows(graph: Graph) -> dict[str, list[str]]:
     """Return each leaf group of 2 or more unlinked members, with its node ids.
 
     Mermaid stacks such a group's members down the page. Laid out left to right
-    and chained in order, the group reads as a row of like things.
+    and chained in order, the group reads as a row of like things. A top-level
+    group an arrow reaches or leaves whole is a step in the main flow, so its
+    row would only lengthen the line: it stays a column.
     """
     parents = {group.parent for group in graph.groups}
+    steps = {end for e in graph.edges for end in (e.source, e.target)} & {
+        group.id for group in graph.groups if group.parent is None
+    }
     members: dict[str, list[str]] = {}
     for node in graph.nodes:
         if node.group is not None and node.group not in parents:
             members.setdefault(node.group, []).append(node.id)
     found = {}
     for group_id, node_ids in members.items():
+        if group_id in steps:
+            continue
         inside = set(node_ids)
         linked = any(e.source in inside and e.target in inside for e in graph.edges)
         if len(node_ids) > 1 and not linked:

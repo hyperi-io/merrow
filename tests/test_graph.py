@@ -110,8 +110,31 @@ def test_mermaid_ids_are_stable_and_unique():
             {},
         ),
         (Graph([Node("a", "A", group="g")], [], [Group("g", "G")]), {}),
+        (
+            Graph(
+                [Node("a", "A", group="g"), Node("b", "B", group="g"), Node("c", "C")],
+                [Edge("c", "g")],
+                [Group("g", "G")],
+            ),
+            {},
+        ),
+        (
+            Graph(
+                [Node("a", "A", group="g"), Node("b", "B", group="g"), Node("c", "C")],
+                [Edge("c", "g")],
+                [Group("p", "P"), Group("g", "G", "p")],
+            ),
+            {"g": ["a", "b"]},
+        ),
     ],
-    ids=["row", "linked_inside", "has_subgroup", "single_member"],
+    ids=[
+        "row",
+        "linked_inside",
+        "has_subgroup",
+        "single_member",
+        "top_level_step_in_the_flow",
+        "nested_group_an_arrow_reaches",
+    ],
 )
 def test_a_group_of_unlinked_members_is_drawn_as_a_row(graph, expected):
     assert write.rows(graph) == expected
