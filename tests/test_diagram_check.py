@@ -1714,17 +1714,44 @@ LEAVING = """flowchart TB
 """
 
 
-@pytest.mark.parametrize(
-    ("front", "loose"),
-    [(FLOW_FRONT, []), (PREVIOUS.split("\nflowchart", 1)[0], ["start", "start"])],
-    ids=["house_block", "previous_block"],
+# A one-node group an arrow ends on, where the node inside sits at the group's edge.
+HUGGED = """flowchart LR
+    accTitle: L3 Components -- Hugged
+    accDescr: An app calls a group holding one box.
+    app("<b>App</b>")
+    subgraph box["Box"]
+        a("<b>A</b>")
+    end
+    app --> box
+"""
+BARE_GROUPS = FLOW_FRONT.replace(
+    "\n---", "\n    .cluster rect{fill:none!important;stroke:none!important}\n---"
 )
-def test_an_arrow_end_on_nothing_is_named(front, loose):
-    block = dc.Block("a.md:1", f"{front}\n{LEAVING}", "", "")
+
+
+@pytest.mark.parametrize(
+    ("front", "body", "loose"),
+    [
+        (FLOW_FRONT, LEAVING, []),
+        (PREVIOUS.split("\nflowchart", 1)[0], LEAVING, ["start", "start"]),
+        (BARE_GROUPS, LEAVING, ["end", "start", "start"]),
+        (FLOW_FRONT, HUGGED, []),
+        (BARE_GROUPS, HUGGED, ["end"]),
+    ],
+    ids=[
+        "house_block",
+        "previous_block",
+        "group_with_no_border",
+        "bordered_group_one_box",
+        "no_border_one_box",
+    ],
+)
+def test_an_arrow_end_on_nothing_is_named(front, body, loose):
+    block = dc.Block("a.md:1", f"{front}\n{body}", "", "")
     found, _ = dc.render([block], PAGE, config.load(), _as_written, [True])
     for measured in found[0].values():
         ends = [end.split(",")[0].rsplit(" ", 1)[1] for end in measured["loose"]]
-        assert ends == loose, measured["loose"]
+        assert sorted(ends) == sorted(loose), measured["loose"]
         named = dc.layout_problems(measured, PAGE, PROFILE)
         assert sum(findings.finding_id(p) == "loose-end" for p in named) == len(loose)
 

@@ -91,6 +91,8 @@ profiles:
       # written order, and balanced Brandes-Koepf placement centres each box on
       # the boxes it links to. ELK's mergeEdges stays off: it joins arrows from
       # two boxes into one line, which reads as an arrow the graph doesn't have.
+      # nodeSpacing and rankSpacing reach dagre only, which draws a GitHub
+      # fence. Mermaid has no key for ELK's spacing.
       flowchart: |-
         ---
         config:
@@ -211,6 +213,7 @@ profiles:
     default_shape: rounded
     default_class: part
     front:
+      # nodeSpacing and rankSpacing reach dagre only, as in house.
       flowchart: |-
         ---
         config:

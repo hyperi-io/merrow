@@ -1183,8 +1183,15 @@ window.measure = (drawn, dir, join, touch, head) => {
   // Mermaid draws a cylinder as one path that opens on its lid's arc.
   const cylinder = el => /^M[-\d.]+,[-\d.]+\s*a/.test(el.querySelector(':scope > path')?.getAttribute('d') || '');
   const nodes = [...svg.querySelectorAll('g.node, g.icon-shape')].map(el => ({name: text(el), b: box(el), lines: lines(el), icon: el.classList.contains('icon-shape'), cylinder: cylinder(el)}));
+  // A border painted with no stroke and no fill, as a profile with headings-only groups draws it, is nothing an arrow can end on.
+  const painted = rect => {
+    if (!rect) return false;
+    const style = getComputedStyle(rect), clear = v => !v || v === 'none' || /rgba\([^)]*,\s*0\)$/.test(v) || v === 'transparent';
+    return !(clear(style.fill) && (clear(style.stroke) || parseFloat(style.strokeWidth) === 0));
+  };
+  const own = id => (id || '').startsWith(svg.id + '-') ? id.slice(svg.id.length + 1) : (id || '');
   const groups = [...svg.querySelectorAll('g.cluster')].map(el => ({name: text(el) || '(group)', b: box(el), group: true,
-    rim: box(el.querySelector('rect') || el)}));
+    rim: box(el.querySelector('rect') || el), drawn: painted(el.querySelector('rect')), id: own(el.id)}));
   const ends = nodes.concat(groups);
   const near = p => ends.reduce((best, n) => gap(p, n.b) + (n.group ? 6 : 0) < gap(p, best.b) + (best.group ? 6 : 0) ? n : best);
   const points = path => {
@@ -1238,11 +1245,20 @@ window.measure = (drawn, dir, join, touch, head) => {
     }
     // An arrow end on nothing: farther than `touch` px from every box and every subgraph border, or
     // `touch` plus `head` where an arrowhead marker is drawn past the line's end.
+    // An end on a group drawn with no border is on nothing too, however near a box inside it lands.
+    // Mermaid ids an edge `L_<from>_<to>_<n>`, so its ends are matched against every node and group id.
     const rim = (p, b) => inside(p, b, 0) ? Math.min(p[0] - b.x0, b.x1 - p[0], p[1] - b.y0, b.y1 - p[1]) : gap(p, b);
+    const known = new Set(groups.map(g => g.id).concat([...svg.querySelectorAll('g.node')]
+      .map(el => (own(el.id).match(/^flowchart-(.+)-\d+$/) || [])[1]).filter(Boolean)));
+    const bare = groups.filter(g => !g.drawn && g.id);
     for (const e of edges.filter(e => e.el.classList.contains('flowchart-link'))) {
+      const body = (own(e.el.getAttribute('data-id') || e.el.id).match(/^L_(.+)_\d+$/) || [])[1] || '';
+      const on = {start: bare.find(g => body.startsWith(g.id + '_') && known.has(body.slice(g.id.length + 1))),
+                  end: bare.find(g => body.endsWith('_' + g.id) && known.has(body.slice(0, -g.id.length - 1)))};
       for (const [at, point, marker] of [['start', e.p[0], 'marker-start'], ['end', e.p[e.p.length - 1], 'marker-end']]) {
+        if (on[at]) { res.loose.push(name(e) + ' ' + at + ', on group `' + on[at].name + '`, which is drawn with no border'); continue; }
         const drawn = e.el.getAttribute(marker), allowed = touch + (drawn && drawn !== 'none' ? head : 0);
-        const off = Math.min(...nodes.map(n => gap(point, n.b)), ...groups.map(g => rim(point, g.rim)));
+        const off = Math.min(...nodes.map(n => gap(point, n.b)), ...groups.filter(g => g.drawn).map(g => rim(point, g.rim)));
         if (off > allowed) res.loose.push(name(e) + ' ' + at + ', ' + Math.round(off) + ' px from any box or subgraph border');
       }
     }
