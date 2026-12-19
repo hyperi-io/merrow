@@ -947,19 +947,26 @@ def _rank_problems(
             )
         # An icon node's box holds its label, whose length sets the size.
         shaped = [i for i in members if not boxes[i]["icon"]]
-        for axis, word in ((0, "width"), (1, "height")):
-            sizes = [size[i][axis] for i in shaped]
-            if len(sizes) > 1 and max(sizes) - min(sizes) > limits.size_share * max(
-                sizes
-            ):
-                problems.append(
-                    finding(
-                        "same-size",
-                        f"A2 one rank, {word}s differ: "
-                        + ", ".join(f"{name[i]} {size[i][axis]:.0f}" for i in shaped)
-                        + f" px, limit {limits.size_share:.0%}",
+        # Mermaid adds a cylinder's end caps to its height, so a cylinder's height is
+        # held only against other cylinders.
+        kinds = [
+            [i for i in shaped if bool(boxes[i].get("cylinder")) is cylinder]
+            for cylinder in (False, True)
+        ]
+        for axis, word, sets in ((0, "width", [shaped]), (1, "height", kinds)):
+            for same in sets:
+                sizes = [size[i][axis] for i in same]
+                if len(sizes) > 1 and max(sizes) - min(sizes) > limits.size_share * max(
+                    sizes
+                ):
+                    problems.append(
+                        finding(
+                            "same-size",
+                            f"A2 one rank, {word}s differ: "
+                            + ", ".join(f"{name[i]} {size[i][axis]:.0f}" for i in same)
+                            + f" px, limit {limits.size_share:.0%}",
+                        )
                     )
-                )
         if after is None or len(after.boxes) != len(members):
             continue
         for i, j in zip(members, after.boxes, strict=True):
@@ -1154,7 +1161,9 @@ window.measure = (drawn, dir, join, touch, head) => {
     }
     return [tops.length, label.querySelectorAll('br').length + 1];
   };
-  const nodes = [...svg.querySelectorAll('g.node, g.icon-shape')].map(el => ({name: text(el), b: box(el), lines: lines(el), icon: el.classList.contains('icon-shape')}));
+  // Mermaid draws a cylinder as one path that opens on its lid's arc.
+  const cylinder = el => /^M[-\d.]+,[-\d.]+\s*a/.test(el.querySelector(':scope > path')?.getAttribute('d') || '');
+  const nodes = [...svg.querySelectorAll('g.node, g.icon-shape')].map(el => ({name: text(el), b: box(el), lines: lines(el), icon: el.classList.contains('icon-shape'), cylinder: cylinder(el)}));
   const groups = [...svg.querySelectorAll('g.cluster')].map(el => ({name: text(el) || '(group)', b: box(el), group: true,
     rim: box(el.querySelector('rect') || el)}));
   const ends = nodes.concat(groups);
@@ -1187,7 +1196,7 @@ window.measure = (drawn, dir, join, touch, head) => {
     const tenth = v => Math.round(v * 10) / 10, area = b => (b.x1 - b.x0) * (b.y1 - b.y0);
     const home = n => groups.reduce((best, g, i) => inside([(n.b.x0 + n.b.x1) / 2, (n.b.y0 + n.b.y1) / 2], g.b, 0)
       && (best < 0 || area(g.b) < area(groups[best].b)) ? i : best, -1);
-    res.boxes = nodes.map(n => ({name: n.name, box: [n.b.x0, n.b.y0, n.b.x1, n.b.y1].map(tenth), group: home(n), icon: n.icon}));
+    res.boxes = nodes.map(n => ({name: n.name, box: [n.b.x0, n.b.y0, n.b.x1, n.b.y1].map(tenth), group: home(n), icon: n.icon, cylinder: n.cylinder}));
     res.links = edges.filter(e => !e.from.group && !e.to.group).map(e => ({from: nodes.indexOf(e.from), to: nodes.indexOf(e.to),
       ends: [e.p[0], e.p[e.p.length - 1]].map(p => p.map(tenth))}));
     // Two arrows drawn on one line: an unbroken run of one's points, 3 px apart, lies on the other for
