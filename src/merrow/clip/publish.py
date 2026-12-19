@@ -64,6 +64,7 @@ def render(
     encode.check(ffmpeg, settings, names)
     chosen = ""
     if clip.kind == "terminal":
+        vhs.ttyd_path()
         chosen = theme or clip.theme or str(settings.get("clip")["theme"])
     out_dir.mkdir(parents=True, exist_ok=True)
     reports = []

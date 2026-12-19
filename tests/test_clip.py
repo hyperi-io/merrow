@@ -95,6 +95,7 @@ def tools(monkeypatch):
     monkeypatch.setattr(proc, "run", fake.run)
     monkeypatch.setattr(encode, "ffmpeg_path", lambda _settings: "ffmpeg")
     monkeypatch.setattr(vhs, "ensure", lambda _settings: Path("vhs"))
+    monkeypatch.setattr(vhs, "ttyd_path", lambda: "ttyd")
     return fake
 
 
@@ -327,6 +328,20 @@ def test_a_failing_ffmpeg_is_reported_not_crashed_on(settings, monkeypatch):
     monkeypatch.setattr(proc, "run", failing)
     with pytest.raises(ClipError, match="no such file"):
         encode.check("ffmpeg", settings, ["webp"])
+
+
+@pytest.mark.parametrize("installed", [True, False], ids=["on_path", "missing"])
+def test_ttyd_is_found_on_path_or_named_missing(tmp_path, monkeypatch, installed):
+    if installed:
+        ttyd = tmp_path / "ttyd"
+        ttyd.write_text("#!/bin/sh\n", encoding="utf-8")
+        ttyd.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    if installed:
+        assert vhs.ttyd_path() == str(tmp_path / "ttyd")
+    else:
+        with pytest.raises(ClipError, match="ttyd isn't installed"):
+            vhs.ttyd_path()
 
 
 def test_no_ffmpeg_on_the_host_is_a_clear_error(settings, monkeypatch):
