@@ -89,3 +89,5 @@ ban-relative-imports = "all"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# pydot 4.0.1, its latest release, calls pyparsing's setParseAction. pydot main uses set_parse_action, so drop this at its next release.
+filterwarnings = ["ignore:'setParseAction' deprecated:DeprecationWarning:pydot.dot_parser"]
