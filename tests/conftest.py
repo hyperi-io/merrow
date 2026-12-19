@@ -7,6 +7,12 @@ import pytest
 from merrow import config
 
 
+@pytest.fixture(autouse=True)
+def _wide_terminal(monkeypatch):
+    """A CLI error box as wide as its message, so a check on its text never meets rich's ellipsis."""
+    monkeypatch.setenv("COLUMNS", "1000")
+
+
 @pytest.fixture
 def limits(monkeypatch, tmp_path):
     """merrow's shipped limits and ignore pattern, read from a clean directory."""

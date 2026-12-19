@@ -205,6 +205,19 @@ def test_a_repl_scene_starts_the_interpreter_and_a_shell_scene_leaves_it(setting
     assert 'Hide\nType "exit()"' in text
 
 
+def test_a_bare_on_key_reads_as_on_not_true(tmp_path):
+    path = tmp_path / "s.yaml"
+    path.write_text(
+        "kind: terminal\nsession:\n  on: lab\nscenes:\n"
+        "  - title: Go\n    steps:\n      - run: ls\n",
+        encoding="utf-8",
+    )
+    clip = model.read(path)
+    assert isinstance(clip, Terminal)
+    assert clip.session is not None
+    assert clip.session.on == "lab"
+
+
 @pytest.mark.parametrize(
     ("fields", "said"),
     [
@@ -790,6 +803,22 @@ def test_a_clip_without_an_end_frame_is_cut_from_the_recording(tmp_path, tools, 
     reports(render([str(path), "--out", str(tmp_path / "o")]))
     assert drawn == []
     assert not [argv for argv, _, _ in tools.calls if "-filter_complex" in argv]
+
+
+def test_a_relative_out_reaches_vhs_as_an_absolute_path(tmp_path, tools, monkeypatch):
+    (tmp_path / "clips").mkdir()
+    path = clip_file(tmp_path / "clips", terminal())
+    monkeypatch.chdir(tmp_path)
+    reports(render([str(path), "--out", "out", "--shots"]))
+    shots = [
+        line for line in tools.tapes[0].splitlines() if line.startswith("Screenshot ")
+    ]
+    assert shots
+    assert all(
+        Path(json.loads(line.removeprefix("Screenshot "))).is_absolute()
+        for line in shots
+    )
+    assert (tmp_path / "out" / "demo-1.png").exists()
 
 
 def test_shots_write_a_png_a_scene_beside_the_poster(tmp_path, tools):
