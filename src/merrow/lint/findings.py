@@ -42,6 +42,7 @@ IDS = frozenset(
         "height",
         "html-entity",
         "icon-pack",
+        "id-scope",
         "implied-arrow",
         "intro-announces",
         "label-styling",

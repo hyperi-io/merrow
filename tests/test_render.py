@@ -97,6 +97,32 @@ def test_render_writes_one_svg_per_theme_with_local_icons(tmp_path, monkeypatch)
         assert svg == again, "a render repeats byte for byte, a stadium included"
 
 
+def test_every_id_carries_the_diagrams_own_so_two_share_a_page(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    packs = tmp_path / "packs"
+    packs.mkdir()
+    body = '<defs><linearGradient id="g"/></defs><rect width="8" height="8" fill="url(#g)"/>'
+    pack = {"prefix": "demo", "icons": {"box": {"body": body, "width": 8, "height": 8}}}
+    (packs / "demo.json").write_text(json.dumps(pack), encoding="utf-8")
+    monkeypatch.setenv("MERROW_PACKS_DIR", str(packs))
+    source = tmp_path / "g.mmd"
+    source.write_text(
+        'flowchart LR\n  subgraph grp["Group"]\n    a --> b\n  end\n'
+        "  %% merrow:group-icon grp demo:box\n",
+        encoding="utf-8",
+    )
+    for entry in render.render(
+        list(render.diagrams(source)), tmp_path / "o", config.load()
+    ):
+        root = render.svg_id("g", entry["theme"])
+        svg = (tmp_path / "o" / f"g-{entry['theme']}.svg").read_text(encoding="utf-8")
+        assert render.unscoped(svg, root) == []
+        ids = set(re.findall(r'\bid="([^"]+)"', svg))
+        refs = re.findall(r'url\(#([^)]+)\)|href="#([^"]+)"', svg)
+        assert refs and all((url or href) in ids for url, href in refs)
+        assert f"{root}-L_a_b_0" in ids, "Mermaid's edge id takes the root"
+
+
 def test_render_names_the_diagram_mermaid_rejects(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     bad = tmp_path / "bad.mmd"

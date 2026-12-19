@@ -781,6 +781,13 @@ def layout_problems(
         finding("overlap", f"R4 overlap: {line}") for line in result["overlaps"]
     ]
     problems += [
+        finding(
+            "id-scope",
+            f"an id outside the diagram's own, which collides when two share a page: {name}",
+        )
+        for name in result.get("unscoped", [])
+    ]
+    problems += [
         finding("skip-arrow", f"skip arrow, it jumps a box between its ends: {line}")
         for line in result["skips"]
     ]
@@ -1315,7 +1322,7 @@ def render(
     in place of the pinned one, and ``png`` a directory for screenshots. The
     browser's name comes back too.
     """
-    from merrow.render import RenderError, session
+    from merrow.render import RenderError, session, svg_id, unscoped
 
     results: list[dict[str, dict]] = []
     if not blocks:
@@ -1354,6 +1361,10 @@ def render(
                 )
                 call = [svg, direction, join, ends["touch_px"], ends["arrowhead_px"]]
                 measured[theme] = page.evaluate("args => window.measure(...args)", call)
+                if not fence and measured[theme].get("ok"):
+                    measured[theme]["unscoped"] = unscoped(
+                        svg, svg_id(block.name, theme)
+                    )
                 if png:
                     png.mkdir(parents=True, exist_ok=True)
                     stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", block.name)
