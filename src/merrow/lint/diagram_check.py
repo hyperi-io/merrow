@@ -44,7 +44,7 @@ from merrow import config, destination, packs
 from merrow.config import contained
 from merrow.destination import Destination
 from merrow.fence import fences, inside
-from merrow.lint import icons
+from merrow.lint import findings, icons
 from merrow.lint.findings import finding, finding_id, unwaived
 from merrow.objects import by_class_name, library
 from merrow.paint import Paint
@@ -152,12 +152,14 @@ class Verdict:
     """What the checker found on one diagram. ``measured`` is None when it was not rendered.
 
     ``warnings`` are findings the profile prints without failing the diagram.
+    ``accepted`` are findings the diagram's own accept marker names, with its reason.
     """
 
     name: str
     problems: list[str]
     measured: dict | None
     warnings: list[str] = field(default_factory=list)
+    accepted: list[str] = field(default_factory=list)
 
     def line(self) -> str:
         """Return the verdict line: ``ok`` or ``FAIL``, the name, and the rendered size and counts."""
@@ -1592,9 +1594,14 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 ]
             problems += drawn
+        problems, accepted = findings.accepted(
+            block.source, problems, rendered=bool(results)
+        )
         kept = unwaived(problems, profile.waive)
         warned = [problem for problem in kept if finding_id(problem) in profile.warn]
-        report.append(Verdict(block.name, unwaived(kept, profile.warn), result, warned))
+        report.append(
+            Verdict(block.name, unwaived(kept, profile.warn), result, warned, accepted)
+        )
     if args.json:
         print(
             json.dumps(
@@ -1616,6 +1623,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"        {problem}")
             for warning in entry.warnings:
                 print(f"        warn {warning}")
+            for problem in entry.accepted:
+                print(f"        accept {problem}")
         failed = sum(bool(entry.problems) for entry in report)
         warns = sum(bool(entry.warnings) for entry in report)
         print(
