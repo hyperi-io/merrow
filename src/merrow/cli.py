@@ -349,6 +349,7 @@ def _written(
         found.title,
         found.description,
         direction or found.direction,
+        [findings.marker(item["findings"], item["reason"]) for item in found.accept],
     )
     return source, shown
 
@@ -381,7 +382,8 @@ def graph_validate(
         found = diagram_check.source_problems(
             block, diagram_check.CLASS_LINES, shown, names
         )
-        report[str(path)] = findings.unwaived(found, shown.waive)
+        left, _ = findings.accepted(source, found, rendered=False)
+        report[str(path)] = findings.unwaived(left, shown.waive)
     if as_json:
         print(json.dumps(report, indent=1))
     else:

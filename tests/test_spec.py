@@ -81,6 +81,13 @@ def test_a_pattern_file_validates(realm):
         ),
         (GOOD + "pattern: data-path\n", "key 'pattern' is repeated"),
         (GOOD.replace("pattern: data-path\n", ""), "name the `pattern` too"),
+        (GOOD + "accept: [{findings: [columns]}]\n", "reason"),
+        (GOOD + "accept: [{findings: [columns], reason: ' '}]\n", "reason"),
+        (GOOD + "accept: [{findings: [], reason: wide}]\n", "findings"),
+        (
+            GOOD + "accept: [{findings: [colums], reason: wide}]\n",
+            "`colums` is no finding a diagram accepts",
+        ),
     ],
     ids=[
         "misspelt_key",
@@ -95,6 +102,10 @@ def test_a_pattern_file_validates(realm):
         "comma_splits_a_value",
         "repeated_key",
         "fills_with_no_pattern",
+        "accept_with_no_reason",
+        "accept_with_a_blank_reason",
+        "accept_naming_no_finding",
+        "accept_misspelt_finding",
     ],
 )
 def test_a_bad_file_is_named(realm, text, said):
@@ -198,6 +209,18 @@ def test_graph_names_bad_input_and_writes_nothing(realm, command, files, said):
     assert result.exit_code == 2
     assert said in result.output, result.output
     assert not out.exists() or not any(out.iterdir())
+
+
+def test_a_files_accept_is_written_as_the_fence_marker(realm):
+    path = realm / "demo.yaml"
+    accept = "accept:\n  - {findings: [columns, width], reason: 'a slide,\n      on purpose'}\n"
+    path.write_text(GOOD + accept, encoding="utf-8")
+    out = realm / "out"
+    result = runner.invoke(app, ["graph", "write", str(path), "--out", str(out)])
+    assert result.exit_code == 0, result.output
+    source = (out / "demo.mmd").read_text(encoding="utf-8")
+    assert "  %% merrow: accept columns, width -- a slide, on purpose\n" in source
+    assert validate(realm, GOOD + accept).exit_code == 0
 
 
 def test_validate_prints_json_with_every_problem(realm):
