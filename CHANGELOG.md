@@ -3,6 +3,12 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.20](https://github.com/hyperi-io/merrow/compare/v0.1.19...v0.1.20) (2026-12-20)
+
+### Bug Fixes
+
+* **graph:** let a diagram file accept lint findings ([0a173c0](https://github.com/hyperi-io/merrow/commit/0a173c00ec77cbb1371b6266a1c0d4ed57908576))
+
 ## [0.1.19](https://github.com/hyperi-io/merrow/compare/v0.1.18...v0.1.19) (2026-12-19)
 
 ### Bug Fixes
