@@ -31,10 +31,10 @@ lock:
     sha256: d2d166c453526471749d520e0db022c459abef759d2946cf2dd1d1c992dc6526
     bytes: 13988918
   carbon-icons:
-    version: 11.92.0
-    url: https://registry.npmjs.org/@carbon/icons/-/icons-11.92.0.tgz
-    sha256: ed2635e02e6bb29ecfccd65550b2311230bb550229ffacdaa8a079ad8e6f0321
-    bytes: 6998677
+    version: 11.94.0
+    url: https://registry.npmjs.org/@carbon/icons/-/icons-11.94.0.tgz
+    sha256: 314f3e18080c203487fc9f4eb013532d95c0a915f4c2d7c054af63632e59e1b1
+    bytes: 6999185
   gcp-category-icons:
     version: e5bc3abd3527
     url: https://services.google.com/fh/files/misc/category-icons.zip
@@ -76,12 +76,12 @@ lock:
     sha256: d183734e0c405ab6ce99a8e9dc4bb29607ae563e2ec1e8b41cced069de2c9ebd
     bytes: 26714489
   starter-icons:
-    version: 11.92.0
-    url: https://registry.npmjs.org/@carbon/icons/-/icons-11.92.0.tgz
-    sha256: ed2635e02e6bb29ecfccd65550b2311230bb550229ffacdaa8a079ad8e6f0321
-    bytes: 6998677
+    version: 11.94.0
+    url: https://registry.npmjs.org/@carbon/icons/-/icons-11.94.0.tgz
+    sha256: 314f3e18080c203487fc9f4eb013532d95c0a915f4c2d7c054af63632e59e1b1
+    bytes: 6999185
   tabler-icons:
-    version: 3.53.0
-    url: https://registry.npmjs.org/@tabler/icons/-/icons-3.53.0.tgz
-    sha256: 207d929bb9337c22019073df4b997e20735a4a91fede8861af96d05ceed7b396
-    bytes: 1304176
+    version: 3.60.0
+    url: https://registry.npmjs.org/@tabler/icons/-/icons-3.60.0.tgz
+    sha256: fba17737e0ed2c442d2b5c6205e0f706ab12db8632d3ece0bd61aa13fd193067
+    bytes: 1422248
