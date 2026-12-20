@@ -1,6 +1,9 @@
 title: L2 Services -- Web application on AWS, for a slide
 description: Route 53 sends web clients through AWS WAF to CloudFront and the public load balancer. Web servers call application servers through an internal load balancer, and the application servers use RDS, ElastiCache and EFS. Every tier runs in two Availability Zones.
 profile: aws
+accept:
+  - findings: [columns]
+    reason: a slide shows the whole reference architecture at once, and web-app-edge and web-app-tiers split it for pages
 groups:
   - {id: cloud, label: "", object: aws.cloud}
   - {id: vpc, label: "", object: aws.vpc, parent: cloud}

@@ -7,10 +7,10 @@ import re
 from collections.abc import Hashable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, Required, TypedDict
+from typing import Annotated, Any, Literal, Required, TypedDict
 
 import yaml
-from pydantic import ConfigDict, TypeAdapter, ValidationError, with_config
+from pydantic import ConfigDict, Field, TypeAdapter, ValidationError, with_config
 from yaml.constructor import ConstructorError
 
 from merrow.graph import Edge, Graph, Group, Node
@@ -58,6 +58,14 @@ class Fill(TypedDict, total=False):
     id: str
 
 
+@with_config(ConfigDict(extra="forbid"))
+class Accept(TypedDict):
+    """Lint findings the diagram accepts, written as a `%% merrow: accept` line."""
+
+    findings: Annotated[list[str], Field(min_length=1)]
+    reason: Annotated[str, Field(pattern=r"\S")]
+
+
 # merrow.yaml's object keys. `class` is a keyword, so the class form can't hold it.
 ObjectEntry = with_config(ConfigDict(extra="forbid"))(
     TypedDict(
@@ -94,6 +102,7 @@ class Spec:
             none takes the configured one.
         direction: LR, or TB for two rows, such as pairs: no arrow may leave a
             box an arrow enters.
+        accept: Lint finding ids the diagram accepts, each set with its reason.
     """
 
     title: str
@@ -106,6 +115,7 @@ class Spec:
     edges: list[Edge] = field(default_factory=list)
     groups: list[Group] = field(default_factory=list)
     objects: dict[str, ObjectEntry] = field(default_factory=dict)
+    accept: list[Accept] = field(default_factory=list)
 
 
 _ADAPTER = TypeAdapter(Spec)

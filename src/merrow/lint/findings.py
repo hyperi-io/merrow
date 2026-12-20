@@ -112,6 +112,11 @@ _MARKER = re.compile(r"^\s*%%\s*merrow:\s*accept\b(.*)$")
 _BODY = re.compile(r"^\s*([a-z0-9-]+(?:\s*,\s*[a-z0-9-]+)*)\s+--\s+(\S.*)$")
 
 
+def marker(keys: Iterable[str], reason: str) -> str:
+    """Return the accept line for `keys`, with the reason on one line."""
+    return f"{ACCEPT} {', '.join(keys)} -- {' '.join(reason.split())}"
+
+
 def accepted(
     source: str, problems: Iterable[str], rendered: bool
 ) -> tuple[list[str], list[str]]:

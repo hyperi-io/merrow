@@ -252,6 +252,7 @@ def diagram(
     title: str,
     description: str,
     direction: str = "LR",
+    accepts: Sequence[str] = (),
 ) -> str:
     """Return the graph as a flowchart in `profile`'s look, its objects bound.
 
@@ -259,6 +260,7 @@ def diagram(
     `accDescr`. A chain past the profile's `max_ranks` is drawn as pattern B.
     Where the profile draws icons, a node whose object has one is drawn as it.
     `direction` TB draws it down the page, which lays pairs out as two rows.
+    `accepts` are `%% merrow: accept` lines, written after the `accDescr`.
 
     Raises:
         ValueError: The graph has problems, names an unknown object, or an
@@ -310,7 +312,11 @@ def diagram(
         raise ValueError("; ".join(problems))
 
     ids: dict[str, str] = {}
-    head = [f"accTitle: {_one_line(title)}", f"accDescr: {_one_line(description)}"]
+    head = [
+        f"accTitle: {_one_line(title)}",
+        f"accDescr: {_one_line(description)}",
+        *accepts,
+    ]
     candidates = rows(layout.graph) if profile.row_groups else {}
     found = {gid: row for gid, row in candidates.items() if gid not in layout.inner}
     body = flowchart(
