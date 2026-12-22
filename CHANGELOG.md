@@ -3,6 +3,12 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.21](https://github.com/hyperi-io/merrow/compare/v0.1.20...v0.1.21) (2026-12-22)
+
+### Bug Fixes
+
+* **layout:** centre the boxes of one rank ([ec5cc52](https://github.com/hyperi-io/merrow/commit/ec5cc520f035cdddf8b28657bd0438e671a2a3ab)), closes [mermaid-js/mermaid#7911](https://github.com/mermaid-js/mermaid/issues/7911)
+
 ## [0.1.20](https://github.com/hyperi-io/merrow/compare/v0.1.19...v0.1.20) (2026-12-20)
 
 ### Bug Fixes
