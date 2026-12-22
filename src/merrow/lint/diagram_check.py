@@ -1303,11 +1303,14 @@ window.measure = (drawn, dir, join, touch, head) => {
     if (back && !e.dotted) res.solid_back.push(name(e));
     // A box whose whole column lies between the two ends is a column the arrow jumps. Inside a
     // left-to-right stage of a top-down chart the columns are the stage's own, so the box shares the row.
+    // A subgraph neither end is in takes one column whole, so its box stands for each box inside it.
     const across = dir === 'LR' || Math.abs(dx) > Math.abs(dy);
     const lo = across ? e.from.b.x1 : e.from.b.y1, hi = across ? e.to.b.x0 : e.to.b.y0;
     const top = Math.min(e.from.b.y0, e.to.b.y0), bottom = Math.max(e.from.b.y1, e.to.b.y1);
     const row = n => dir === 'LR' || !across || (n.b.y0 < bottom && n.b.y1 > top);
-    const jumped = n => (across ? n.b.x0 > lo && n.b.x1 < hi : n.b.y0 > lo && n.b.y1 < hi) && row(n);
+    const holds = (g, n) => g === n || (n.b.x0 >= g.b.x0 && n.b.x1 <= g.b.x1 && n.b.y0 >= g.b.y0 && n.b.y1 <= g.b.y1);
+    const apart = groups.filter(g => !holds(g, e.from) && !holds(g, e.to));
+    const jumped = n => [n, ...apart.filter(g => holds(g, n))].every(({b}) => across ? b.x0 > lo && b.x1 < hi : b.y0 > lo && b.y1 < hi) && row(n);
     // The one dotted feedback arrow runs back across the columns by design.
     if (!(back && e.dotted) && nodes.some(n => n !== e.from && n !== e.to && jumped(n))) res.skips.push(name(e));
   }

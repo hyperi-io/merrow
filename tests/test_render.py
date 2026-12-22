@@ -3,6 +3,7 @@ import json
 import re
 import sys
 from http.server import SimpleHTTPRequestHandler
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -162,6 +163,25 @@ def test_a_painted_class_fills_its_box_with_the_gradient_and_glows(
     node_b = re.search(r'<g class="node default"[^>]*>.*?</g>', svg, re.DOTALL)
     assert node_b and "-fill-navy" not in node_b[0], "an unpainted class keeps its fill"
     assert render.unscoped(svg, root) == []
+
+
+def test_boxes_of_one_rank_share_a_centre_line():
+    """Fails when a Mermaid bump moves the code `centred` patches."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "docs/examples/c4-big-bank/context.mmd").read_text(
+        encoding="utf-8"
+    )
+    settings = config.load()
+    theme, look = next(iter(settings.get("render")["themes"].items()))
+    with render.session(settings) as drawing:
+        svg = drawing.draw("p", source, theme, look, None, None)
+    at = {
+        name: float(x)
+        for name, x in re.findall(
+            r'id="[^"]*flowchart-(\w+)-\d+"[^>]*transform="translate\(([\d.]+)', svg
+        )
+    }
+    assert at["mainframe"] == pytest.approx(at["email"], abs=1)
 
 
 def test_an_inline_destination_writes_a_responsive_svg_drawing_in_its_own_font_cut(

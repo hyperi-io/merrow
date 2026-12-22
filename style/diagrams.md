@@ -141,7 +141,7 @@ Boxes line up across and along the flow, and a line means one arrow. Lint measur
 | A5 Row line | Where two neighbouring ranks hold the same number of boxes, the boxes line up one for one. |
 | A6 One line, one meaning | Arrows drawn as one line run from every box at their tails to every box at their heads. A reader follows a line to each box it reaches, so a shared line from two boxes that splits to two others reads as four arrows. |
 
-ELK lines up the boxes of one rank by a side, so boxes of different widths miss A1 as well as A2. Give the boxes in a rank the same outline and the same number of label lines.
+merrow has ELK centre the boxes of one rank, so boxes of different widths miss A2 alone. Mermaid on its own lines them up by a side, which misses A1 too. Give the boxes in a rank the same outline and the same number of label lines.
 
 | Pattern | Use when | Structure |
 |---|---|---|
