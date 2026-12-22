@@ -121,7 +121,12 @@ def test_text_with_all_three_quotes_cant_be_typed():
     [
         (
             {"setup": "cd demo"},
-            ['Type "cd demo; export PS1=', 'Type "# Go"', "Sleep 100ms"],
+            [
+                'Type "cd demo; export PS1=',
+                '; clear"\nEnter\nWait+Line@90s /\\$\\s*$/\nShow',
+                'Type "# Go"',
+                "Sleep 100ms",
+            ],
         ),
         (
             {"look": {"width": 800, "typing_ms": 10}},

@@ -94,6 +94,7 @@ def tape(
         "Hide",
         typed(f"{clip.setup + '; ' if clip.setup else ''}{PROMPT}; clear"),
         "Enter",
+        _wait(SHELL_PROMPT, seconds),
     ]
     if session:
         lines += [typed(session["open"]), "Enter", _wait(session["prompt"], seconds)]
