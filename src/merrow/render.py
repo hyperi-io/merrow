@@ -376,6 +376,21 @@ def png_names(stem: str, scales: Sequence[float]) -> list[tuple[float, str]]:
     return [(float(each), f"{stem}@{each:g}x.png") for each in scales]
 
 
+# Where Mermaid hands ELK a box's size.
+_ELK_BOX = re.compile(
+    r"(\w)(\.width=(\w)\.width\?\?0,\1\.height=\3\.height\?\?0,\3\.spreadPorts)"
+)
+
+
+def centred(bundled: str) -> str:
+    """Return the Mermaid bundle with each box centred in its ELK layer.
+
+    ELK's default places a box by the share of its arrows on each side, so boxes
+    of different widths share no centre line. Mermaid has no key for the option.
+    """
+    return _ELK_BOX.sub(r'\1.layoutOptions={"elk.alignment":"CENTER"},\1\2', bundled)
+
+
 @contextlib.contextmanager
 def page(
     settings: Any, scripts: Sequence[Path], column: int = 0, head: str = ""
@@ -422,8 +437,9 @@ def session(
     inline = where.inline if where else None
     chart_font = font.font(settings) if inline and inline.font else None
     head = f"<style>{chart_font.face()}</style>" if chart_font else ""
-    scripts = [script or bundle.path(settings)]
-    with page(settings, scripts, column, head) as (opened, name):
+    mermaid = (script or bundle.path(settings)).read_text(encoding="utf-8")
+    with page(settings, [], column, head) as (opened, name):
+        opened.add_script_tag(content=centred(mermaid))
         if chart_font:
             opened.evaluate("f => document.fonts.load(`16px ${f}`)", chart_font.family)
         packs = config.pack_files(settings)

@@ -1648,6 +1648,27 @@ def test_each_themes_findings_are_reported(found, merged):
     assert dc.by_theme(found) == merged
 
 
+@pytest.mark.parametrize(
+    ("links", "skipped"),
+    [
+        ("api --> etcd\n  api --> control", False),
+        ("api --> control\n  control --> etcd\n  api --> etcd", True),
+    ],
+    ids=["beside_a_wide_group", "past_a_wide_group"],
+)
+def test_a_group_counts_as_one_column(tmp_path, monkeypatch, capsys, links, skipped):
+    monkeypatch.chdir(tmp_path)
+    source = (
+        'flowchart LR\n  api["API server"]\n  etcd["etcd"]\n  subgraph control["Controllers"]\n'
+        '    one["Scheduler"]\n    two["Controller manager"]\n    three["Cloud manager"]\n'
+        f"    one ~~~ two ~~~ three\n  end\n  {links}\n"
+    )
+    Path("d.mmd").write_text(source, encoding="utf-8")
+    assert CliRunner().invoke(app, ["diagram", "apply", "d.mmd"]).exit_code == 0
+    dc.main(["d.mmd"])
+    assert ("[skip-arrow]" in capsys.readouterr().out) is skipped
+
+
 def test_a_fence_is_laid_out_as_its_destinations_renderer_lays_it_out():
     source = (ROOT / "tests" / "fixtures" / "smoke.mmd").read_text(encoding="utf-8")
     settings = config.load()
