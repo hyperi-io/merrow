@@ -3,6 +3,12 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.22](https://github.com/hyperi-io/merrow/compare/v0.1.21...v0.1.22) (2026-12-23)
+
+### Bug Fixes
+
+* **clip:** wait for a clip's setup before recording it ([97a24a1](https://github.com/hyperi-io/merrow/commit/97a24a15cd1db093a97ea785e114a3cf92ed40b8))
+
 ## [0.1.21](https://github.com/hyperi-io/merrow/compare/v0.1.20...v0.1.21) (2026-12-22)
 
 ### Bug Fixes
