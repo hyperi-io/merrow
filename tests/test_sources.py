@@ -6,9 +6,10 @@ import threading
 from pathlib import Path
 
 import pytest
+from scalo.logger import logger
 from typer.testing import CliRunner
 
-from merrow import config
+from merrow import cli, config
 from merrow.cli import app
 from merrow.model import Limits, Source
 from merrow.sources import detect, fetch, lock
@@ -227,24 +228,68 @@ def test_a_failed_write_leaves_no_partial_file(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["out"]
 
 
-def test_a_bad_content_length_is_a_download_error():
-    class Bad(http.server.BaseHTTPRequestHandler):
+@pytest.mark.parametrize(
+    ("replies", "ends"),
+    [
+        ([(503, {}), (429, {"Retry-After": "0"}), (200, {})], b"body"),
+        ([(503, {})] * 4, "HTTP 503"),
+        ([(404, {})], "HTTP 404"),
+        ([(302, {"Location": "ftp://x/y"})], "ftp is not a download scheme"),
+        ([(200, {"Content-Length": "many"})] * 4, "Content-Length"),
+    ],
+    ids=["busy-then-served", "always-busy", "missing", "redirect", "bad-length"],
+)
+def test_a_download_retries_a_busy_server_alone(replies, ends):
+    left = list(replies)
+
+    class Scripted(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
-            self.send_response(200)
-            self.send_header("Content-Length", "many")
+            status, headers = left.pop(0)
+            self.send_response(status)
+            for name, value in ({"Content-Length": "4"} | headers).items():
+                self.send_header(name, value)
             self.end_headers()
+            self.wfile.write(b"body")
 
         def log_message(self, format, *args):
             pass
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bad)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Scripted)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/x"
     try:
-        url = f"http://127.0.0.1:{server.server_address[1]}/x"
-        with pytest.raises(fetch.DownloadError, match="Content-Length"):
-            fetch.download(url, LOCAL)
+        if isinstance(ends, bytes):
+            assert fetch.download(url, LOCAL) == ends
+        else:
+            with pytest.raises(fetch.DownloadError, match=ends):
+                fetch.download(url, LOCAL)
     finally:
         server.shutdown()
+    assert left == [], "every reply was asked for, and none after the last"
+
+
+def test_a_malformed_url_is_a_download_error():
+    with pytest.raises(fetch.DownloadError, match="Invalid port"):
+        fetch.download("https://example.com:bad/x", LOCAL)
+
+
+def test_a_download_from_the_cli_logs_nothing_of_its_client(site, monkeypatch):
+    root, base = site
+    publish(root, "pkg.zip", b"one")
+    lines = []
+    sink = logger.add(lines.append, level="DEBUG")
+    logger.enable("scalo.http")
+    try:
+        fetch.download(f"{base}/pkg.zip", LOCAL)
+        assert lines, "the client logs at DEBUG"
+        lines.clear()
+        monkeypatch.setattr(
+            cli, "app", lambda: fetch.download(f"{base}/pkg.zip", LOCAL)
+        )
+        cli.run()
+        assert lines == []
+    finally:
+        logger.remove(sink)
 
 
 def test_a_fixed_url_repins_when_its_detected_version_moves(site):
