@@ -3,6 +3,14 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.23](https://github.com/hyperi-io/merrow/compare/v0.1.22...v0.1.23) (2026-12-29)
+
+### Bug Fixes
+
+* **docs:** ask uv for Python 3.15 in the install guide ([6f8a846](https://github.com/hyperi-io/merrow/commit/6f8a84603651cf8df1c16a7973eb3c934dc868b4))
+* **sources:** re-pin the Carbon and Tabler icons ([490b6ee](https://github.com/hyperi-io/merrow/commit/490b6ee76d7c7774295aa693dfb85cb001ac630a))
+* **sources:** retry a publisher that answers 429 or 503 ([6438a21](https://github.com/hyperi-io/merrow/commit/6438a21b926fb17504b28a717c587547a6d82556))
+
 ## [0.1.22](https://github.com/hyperi-io/merrow/compare/v0.1.21...v0.1.22) (2026-12-23)
 
 ### Bug Fixes
