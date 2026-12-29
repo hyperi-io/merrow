@@ -16,7 +16,7 @@ classifiers = [
 dependencies = [
     "pydantic>=2.14",
     "pyyaml>=6.0",
-    "scalo>=2.32.20",
+    "scalo>=2.32.59",
     "tomli-w>=1.2.0",
     "typer>=0.27",
 ]
@@ -25,18 +25,16 @@ dependencies = [
 render = [
     "brotlicffi>=1.2.1.0",
     "fonttools>=4.69.1",
-    "httpx>=0.28.1",
+    "httpx2>=2.18",
     "playwright>=1.64.1",
-    "scalo[http]>=2.32.20",
-    "stamina>=26.1",
+    "scalo[http]>=2.32.59",
 ]
 packs = [
-    "httpx>=0.28.1",
+    "httpx2>=2.18",
     "nvchecker>=2.22",
     "pydot>=4.0.1",
     "pypdfium2>=5.15.2",
-    "scalo[http]>=2.32.20",
-    "stamina>=26.1",
+    "scalo[http]>=2.32.59",
 ]
 all = ["merrow[render,packs]"]
 
@@ -60,8 +58,8 @@ dev = [
 [tool.uv]
 # The supply-chain release cooldown: never resolve a release under 7 days old.
 exclude-newer = "7 days"
-# Our own package is exempt: we ship it, so we take its fixes the day they land.
-exclude-newer-package = { scalo = false }
+# Our own packages are exempt: we ship them, so we take their fixes the day they land.
+exclude-newer-package = { grippo = false, scalo = false }
 
 [build-system]
 requires = ["hatchling>=1.32.0"]

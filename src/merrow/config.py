@@ -111,7 +111,11 @@ def _cascade(layers: list[Path]) -> Any:
     """
     files = [*(str(layer) for layer in layers), *user_settings_files]
     return get_config(
-        additional_files=files, env_prefix=ENV_PREFIX, merge_existing=False
+        additional_files=files,
+        env_prefix=ENV_PREFIX,
+        merge_existing=False,
+        # Set to nothing, it turns off a font that a config file forces.
+        env_empty_as_set=[f"{ENV_PREFIX}_FONT"],
     )
 
 
