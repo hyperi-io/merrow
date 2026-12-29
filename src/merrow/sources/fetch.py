@@ -7,9 +7,9 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
-import httpx
-import stamina
-from scalo.crypto import CryptoProfile, ssl_context
+import httpx2
+from scalo.crypto import CryptoProfile
+from scalo.http import HttpClient
 from scalo.logger import logger
 
 from merrow import MerrowError
@@ -23,62 +23,34 @@ class DownloadError(MerrowError):
 
 
 def download(url: str, limits: Limits) -> bytes:
-    """Return the body at `url`, read in chunks and stopped past `limits.download_bytes`.
+    """Return the body at `url`, up to `limits.download_bytes`.
 
-    A network failure is retried, then reported as a DownloadError.
+    A network failure and a busy server (429 or 503, say) are retried first.
 
     Raises:
         DownloadError: The server refused it, the network failed, the URL or a
             redirect isn't allowed, or the body is over `limits.download_bytes`.
     """
+    # Publisher downloads redirect routinely (GitHub archives to codeload). No
+    # credentials are sent, and each hop is held to the same schemes.
+    client = HttpClient(
+        timeout=limits.download_timeout_seconds,
+        crypto_profile=CryptoProfile.PUBLIC_WEB,
+        max_response_bytes=limits.download_bytes,
+        follow_redirects=True,
+        headers={"Accept-Encoding": "identity"},
+        event_hooks={"request": [lambda request: _allowed(request.url, limits)]},
+    )
     try:
-        return _download(url, limits)
-    except httpx.TransportError as error:
+        with client:
+            return client.get(url).content
+    except httpx2.HTTPStatusError as error:
+        raise DownloadError(f"{url}: HTTP {error.response.status_code}") from error
+    except (httpx2.HTTPError, httpx2.InvalidURL) as error:
         raise DownloadError(f"{url}: {error}") from error
 
 
-@stamina.retry(on=httpx.TransportError, attempts=3)
-def _download(url: str, limits: Limits) -> bytes:
-    """Return the body at `url`, read in chunks and stopped past `limits.download_bytes`.
-
-    Raises:
-        DownloadError: The server refused it, the URL or a redirect isn't
-            allowed, or the body is over `limits.download_bytes`.
-    """
-    cap = limits.download_bytes
-    # Publisher downloads redirect routinely (GitHub archives to codeload). No
-    # credentials are sent, and each hop is held to the same schemes.
-    # Identity encoding and raw chunks, so no decoder inflates a chunk past the cap.
-    with (
-        httpx.Client(
-            verify=ssl_context(CryptoProfile.PUBLIC_WEB),
-            timeout=limits.download_timeout_seconds,
-            follow_redirects=True,
-            headers={"Accept-Encoding": "identity"},
-            event_hooks={"request": [lambda request: _allowed(request.url, limits)]},
-        ) as client,
-        client.stream("GET", url) as response,
-    ):
-        if response.is_error:
-            raise DownloadError(f"{url}: HTTP {response.status_code}")
-        encoding = response.headers.get("content-encoding", "identity").lower()
-        if encoding != "identity":
-            raise DownloadError(
-                f"{url} came {encoding}-encoded after asking for identity"
-            )
-        # httpcore refuses a Content-Length that is no number before this reads it.
-        declared = int(response.headers.get("content-length") or 0)
-        if declared > cap:
-            raise DownloadError(f"{url} is {declared} bytes, over {cap}")
-        body = bytearray()
-        for chunk in response.iter_raw(chunk_size=65536):
-            if len(body) + len(chunk) > cap:
-                raise DownloadError(f"{url} is over {cap} bytes")
-            body += chunk
-    return bytes(body)
-
-
-def _allowed(url: httpx.URL, limits: Limits) -> None:
+def _allowed(url: httpx2.URL, limits: Limits) -> None:
     """Refuse a request, first or redirected, to a scheme or host the limits don't allow.
 
     Raises:

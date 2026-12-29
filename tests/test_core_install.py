@@ -18,7 +18,7 @@ EXTRAS = (
     "nvchecker",
     "pypdfium2",
     "pydot",
-    "httpx",
+    "httpx2",
     "stamina",
     "scalo.http",
 )
@@ -118,7 +118,14 @@ def test_the_extras_hold_what_the_core_refuses():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     core_deps = " ".join(project["project"]["dependencies"])
     extras = project["project"]["optional-dependencies"]
-    for name in ("playwright", "nvchecker", "pypdfium2", "pydot", "scalo[http]"):
+    for name in (
+        "playwright",
+        "nvchecker",
+        "pypdfium2",
+        "pydot",
+        "httpx2",
+        "scalo[http]",
+    ):
         assert name not in core_deps
     assert "playwright>=" in " ".join(extras["render"])
     assert extras["all"] == ["merrow[render,packs]"]

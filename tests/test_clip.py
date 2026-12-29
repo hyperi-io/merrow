@@ -64,12 +64,19 @@ def failing(argv, cwd=None, timeout=None):
 
 
 class Tools:
-    """Stands in for ffmpeg and vhs: lists encoders, and writes the file each is asked for."""
+    """Stands in for ffmpeg and vhs: lists encoders, and writes the file each is asked for.
+
+    Any other program runs, because a faked browser install leaves the web clips no Chrome.
+    """
+
+    _run = staticmethod(proc.run)
 
     def __init__(self, encoders=ENCODERS, filters=FILTERS):
         self.encoders, self.filters, self.calls, self.tapes = encoders, filters, [], []
 
     def run(self, argv, cwd=None, timeout=None):
+        if argv[0] not in ("ffmpeg", "vhs"):
+            return self._run(argv, cwd=cwd, timeout=timeout)
         self.calls.append((list(argv), cwd, timeout))
         out = ""
         if argv[0] == "ffmpeg" and "-encoders" in argv:

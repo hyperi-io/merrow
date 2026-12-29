@@ -13,6 +13,7 @@ from typing import Any
 import yaml
 from scalo.cli import Argument, Option, Typer
 from scalo.cli.version import version_option
+from scalo.logger import logger
 from typer import BadParameter, Exit
 
 from merrow import (
@@ -759,6 +760,8 @@ def clip_render(
 
 def run() -> None:
     """Run the CLI, printing a bad file, config, profile, render, browser or download as one line."""
+    # scalo's client logs each connection at DEBUG, which the default logger prints.
+    logger.disable("scalo.http")
     try:
         app()
     except (OSError, ValueError, LookupError, MerrowError) as error:

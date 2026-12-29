@@ -13,8 +13,8 @@ from merrow.model import Limits, Source
 
 # The modules each optional extra installs, checked before a command that needs it.
 EXTRAS = {
-    "render": ("playwright.sync_api", "scalo.http", "httpx", "stamina"),
-    "packs": ("nvchecker", "pypdfium2", "pydot", "scalo.http", "httpx", "stamina"),
+    "render": ("playwright.sync_api", "scalo.http", "httpx2", "stamina"),
+    "packs": ("nvchecker", "pypdfium2", "pydot", "scalo.http", "httpx2", "stamina"),
 }
 
 # `:::name` on a node, `class a,b name` lines and `icon: "prefix:name"`: the refs in Mermaid.
