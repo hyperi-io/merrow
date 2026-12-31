@@ -1,0 +1,8 @@
+merrow
+Copyright 2026 HYPERI PTY LIMITED
+
+Third-party components
+
+carbon-icons 11.94.0 (https://github.com/carbon-design-system/carbon), Apache-2.0
+  Files: src/merrow/packs/starter.json
+  Licence: LICENSES/carbon-icons-Apache-2.0.txt
