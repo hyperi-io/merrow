@@ -3,6 +3,12 @@
 Rendered by CI and committed back at the end of a release -- do not edit by
 hand. Release notes also appear on the GitHub Releases page, one per tag.
 
+## [0.1.24](https://github.com/hyperi-io/merrow/compare/v0.1.23...v0.1.24) (2026-12-31)
+
+### Bug Fixes
+
+* **licensing:** ship NOTICE and the Carbon icons' licence ([663785d](https://github.com/hyperi-io/merrow/commit/663785d3607da122f77a33fc8e5afa5c3e4de615))
+
 ## [0.1.23](https://github.com/hyperi-io/merrow/compare/v0.1.22...v0.1.23) (2026-12-29)
 
 ### Bug Fixes
